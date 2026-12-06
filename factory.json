@@ -82,6 +82,21 @@
         "app": "https://myna-run.erdiprtm.workers.dev",
         "site": "https://myna-run-site.erdiprtm.workers.dev"
       }
+    },
+    {
+      "slug": "cpns-app",
+      "name": "cpns-app",
+      "repo": "erdiprtm/cpns-app",
+      "status": "building",
+      "spec": "specs/cpns-app.md",
+      "launchDate": null,
+      "reviewDate": null,
+      "metricTargets": {},
+      "killCriteria": "** fewer than 75 paying users, or a net loss (ads + costs) above Rp10.000.000. Then stop the ads and decide with Erdi whether to pivot to psikotes kerja or stop. (Erdi asked for a lenient criterion on 2026-12-07.)",
+      "urls": {
+        "app": "https://cpns-app.erdiprtm.workers.dev",
+        "site": "https://cpns-app-site.erdiprtm.workers.dev"
+      }
     }
   ]
 }
