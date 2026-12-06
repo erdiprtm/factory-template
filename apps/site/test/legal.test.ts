@@ -70,12 +70,18 @@ describe("legal payment processor", () => {
     // No digital products here (D-130): a product selling one can't switch to Pakasir.
     defineProduct({ ...base, digitalProducts: [], payments: { provider, methods } } as ProductConfigInput).payments;
 
-  it("names Pakasir, Duitku or DOKU from the config", () => {
+  it("names Pakasir, Duitku, DOKU or Piti from the config", () => {
     expect(paymentProcessorLine(withProvider("pakasir", ["qris", "bri_va"]))).toMatch(
       /^- \*\*Pakasir \(penyedia pembayaran\):\*\*/,
     );
     expect(paymentProcessorName(withProvider("duitku", ["QRIS"]))).toBe("Duitku");
     expect(paymentProcessorName(withProvider("doku", ["QRIS"]))).toBe("DOKU");
+    expect(paymentProcessorName(withProvider("piti", ["qris"]))).toBe("Piti");
+  });
+
+  it("Piti takes qris or any", () => {
+    expect(withProvider("piti", ["any"]).methods).toEqual(["any"]);
+    expect(() => withProvider("piti", ["QRIS"])).toThrow(/Piti methods are qris, any/);
   });
 
   it("the templates have the placeholders, and no hard-coded provider name", () => {
@@ -83,7 +89,7 @@ describe("legal payment processor", () => {
     const terms = readFileSync(new URL("../src/content/legal/syarat.md", import.meta.url), "utf8");
     expect(privacy).toMatch(/^\{\{paymentProcessor\}\}$/m);
     expect(terms).toContain("{{paymentProcessorName}}");
-    for (const md of [privacy, terms]) expect(md).not.toMatch(/Duitku|DOKU|Pakasir/);
+    for (const md of [privacy, terms]) expect(md).not.toMatch(/Duitku|DOKU|Pakasir|Piti/);
   });
 
   it("Pakasir needs its own method codes", () => {

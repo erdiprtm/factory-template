@@ -48,6 +48,15 @@ PAKASIR_WEBHOOK_SECRET=
 # PAKASIR_MODE is a var in wrangler.jsonc ("sandbox"); only the human switches production to "live".
 # Previews always run as sandbox, whatever it says.
 
+# Piti (piti.id), only when product.config.ts payments.provider is "piti" (D-140). Optional locally:
+# without them the fake provider simulates payments (/api/dev/fake-pay). Piti dashboard > Developer
+# > your app: a secret key (lbp_test_… for sandbox; never lbp_live_… here), and on the Webhook tab
+# the URL https://<app-host>/api/webhooks/piti, which shows the whsec_… signing secret once.
+PITI_API_KEY=
+PITI_WEBHOOK_SECRET=
+# PITI_MODE is a var in wrangler.jsonc ("sandbox"); only the human switches production to "live"
+# (with an lbp_live_ key). Previews always run in test mode, whatever it says.
+
 # OpenPanel client secret (SETUP_HUMAN step 5). Production only: server-side events (payment
 # results from the webhook, renewal reminders from the cron). Not needed locally.
 OPENPANEL_CLIENT_SECRET=

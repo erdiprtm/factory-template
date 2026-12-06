@@ -4,6 +4,12 @@ Progress log, newest entry on top.
 
 ---
 
+## 2026-12-07: Piti as a payment provider (D-140)
+
+- `payments.provider: "piti"` (methods `qris` or `any`): Piti's hosted checkout, a signed webhook (`LayerbeatPay-Signature`, 5-minute window, dedupe by event id) confirmed by Piti's status API before access, and the D-128 missed-webhook fallback. Sandbox (`lbp_test_`) unless production sets `PITI_MODE` "live". Human steps: SETUP_HUMAN 3d. For cpns-app.
+
+---
+
 ## 2026-11-23: One-row "compact" consent mode for phones (D-139)
 
 - `marketing.consent.siteAskMode: "compact"`: sticky's behaviour in one row (a short line + "Kebijakan", Tolak and Izinkan side by side, 44px buttons), about 61px tall on a 390px phone instead of the sticky sheet's ~259px. Optional `copy.<locale>.short`. For Myna Fit's ebook lander (visitors stalled on the sheet).

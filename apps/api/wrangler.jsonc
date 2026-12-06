@@ -27,7 +27,8 @@
     // Sandbox until the human explicitly switches this product to production (Operating rule 7).
     "DUITKU_MODE": "sandbox",
     "DOKU_MODE": "sandbox",
-    "PAKASIR_MODE": "sandbox"
+    "PAKASIR_MODE": "sandbox",
+    "PITI_MODE": "sandbox"
   },
   // Expire stale pending payments + renewal reminders. Preview runs none (see env.preview).
   "triggers": { "crons": ["*/30 * * * *"] },
@@ -56,7 +57,8 @@
         "AUTH_HOSTS": "factory-template-preview.erdiprtm.workers.dev,*-factory-template-preview.erdiprtm.workers.dev",
         "DUITKU_MODE": "sandbox",
         "DOKU_MODE": "sandbox",
-        "PAKASIR_MODE": "sandbox"
+        "PAKASIR_MODE": "sandbox",
+        "PITI_MODE": "sandbox"
       },
       "triggers": { "crons": [] },
       "ratelimits": [
