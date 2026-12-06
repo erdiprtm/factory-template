@@ -228,6 +228,12 @@ export const PAKASIR_METHOD_CODES = [
   "ocbc_va",
 ] as const;
 
+/**
+ * Piti methods (D-140; @factory/core/billing PITI_METHOD_CODES). The first in payments.methods is
+ * sent: "qris" (QRIS only) or "any" (the buyer picks on Piti's hosted page).
+ */
+export const PITI_METHOD_CODES = ["qris", "any"] as const;
+
 export const productSchema = z.object({
   slug,
   name: z.string().min(1),
@@ -401,16 +407,26 @@ export const productSchema = z.object({
     })
     .default({ founderPrice: false, tiers: {} }),
   // Duitku and DOKU show their hosted page; methods there only document intent (D-017). Pakasir
-  // (D-092) uses the app's own checkout: methods are Pakasir codes, QRIS shown first.
+  // (D-092) uses the app's own checkout: methods are Pakasir codes, QRIS shown first. Piti (D-140)
+  // shows its hosted page for the first method: "qris" or "any".
   // showTerms (D-109): the "Bayar sekali · tanpa perpanjangan otomatis" line under the site's plans
   // and as the app's /pricing subtitle. false = neither shows (the FAQ and terms still say it).
   payments: z
     .object({
-      provider: z.enum(["duitku", "doku", "pakasir"]),
+      provider: z.enum(["duitku", "doku", "pakasir", "piti"]),
       methods: z.array(z.string().min(1)).nonempty(),
       showTerms: z.boolean().default(true),
     })
     .superRefine((p, ctx) => {
+      if (p.provider === "piti") {
+        const unknown = p.methods.filter((m) => !(PITI_METHOD_CODES as readonly string[]).includes(m));
+        if (unknown.length > 0)
+          ctx.addIssue({
+            code: "custom",
+            message: `Piti methods are ${PITI_METHOD_CODES.join(", ")}; unknown: ${unknown.join(", ")}`,
+          });
+        return;
+      }
       if (p.provider !== "pakasir") return;
       const unknown = p.methods.filter((m) => !(PAKASIR_METHOD_CODES as readonly string[]).includes(m));
       if (unknown.length > 0)
@@ -803,7 +819,7 @@ export function defineProduct(config: ProductConfigInput): ProductConfig {
     );
   if (c.digitalProducts.length > 0 && c.payments.provider === "pakasir")
     throw new Error(
-      "Invalid product.config.ts:\ndigitalProducts need a hosted-page provider (duitku or doku), not pakasir",
+      "Invalid product.config.ts:\ndigitalProducts need a hosted-page provider (duitku, doku or piti), not pakasir",
     );
   return { ...c, ai: c.ai ? resolveAi(c.ai, c.legal) : null };
 }

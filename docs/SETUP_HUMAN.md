@@ -335,6 +335,39 @@ Template juga mendukung **Pakasir** (QRIS dan Virtual Account, halaman bayarnya 
 
 Sumber: <https://pakasir.com/p/create-transaction>, <https://pakasir.com/p/webhook>, <https://pakasir.com/p/get-started> (dibaca 2026-10-19)
 
+### 3d. Piti (opsional, hanya kalau produk memakai Piti)
+
+**Piti** (piti.id, oleh Layerbeat, diproses PJP berizin Manjo) menampilkan halaman bayarnya sendiri, seperti Duitku dan DOKU. QRIS sampai Rp100.000 tanpa biaya. Langkah ini **hanya** perlu kalau di `product.config.ts` tertulis `payments: { provider: "piti", ... }` (D-140).
+
+1. Daftar di <https://piti.id>, buat **App** untuk produk ini (menu **Developer**). Kunci uji coba (`lbp_test_…`) langsung bisa dipakai. Uang sungguhan (`lbp_live_…`) butuh verifikasi bisnis dulu.
+2. **Developer → app → API Keys**: buat **secret key test** (`lbp_test_…`). Salin ke password manager. Kunci ini hanya untuk server, jangan ditaruh di tempat lain.
+3. **Developer → app → tab Webhook** (mode test): isi URL
+   `https://factory-template-preview.erdiprtm.workers.dev/api/webhooks/piti`
+   (ganti `factory-template` dengan slug produk). Setelah disimpan, Piti menampilkan **signing secret** (`whsec_…`) **sekali saja**. Langsung salin ke password manager. Menyimpan URL baru membuat secret baru.
+4. **Simpan ke Cloudflare** (cara di langkah 2a). Selama masih kunci **test**, isi preview dan produksi. Salin **secret key test**, lalu:
+   ```bash
+   pbpaste | pnpm --filter @factory/api exec wrangler versions secret put PITI_API_KEY --env preview
+   ```
+   ```bash
+   pbpaste | pnpm --filter @factory/api exec wrangler versions secret put PITI_API_KEY --env=""
+   ```
+   Salin **whsec_ secret**, lalu:
+   ```bash
+   pbpaste | pnpm --filter @factory/api exec wrangler versions secret put PITI_WEBHOOK_SECRET --env preview
+   ```
+   ```bash
+   pbpaste | pnpm --filter @factory/api exec wrangler versions secret put PITI_WEBHOOK_SECRET --env=""
+   ```
+5. **Mode** tetap **sandbox** (`PITI_MODE` di `apps/api/wrangler.jsonc`) sampai kamu sendiri memutuskan live. Saat itu: buat kunci `lbp_live_…` dan webhook mode live (`https://<domain-produk>/api/webhooks/piti`, secret baru), isi keduanya **hanya** di produksi (`--env=""`), dan ubah `PITI_MODE` produksi menjadi `"live"` lewat PR. Kunci live di mode sandbox (atau di preview) ditolak, dan pembayaran tidak dibuka sama sekali.
+6. **Metode** di `payments.methods`: `qris` (hanya QRIS) atau `any` (pembeli memilih di halaman Piti).
+7. **Simulasi bayar (test)**: buka checkout dari app, ambil id pembayaran Piti (`pay_…`) di dashboard, salin **secret key test**, lalu jalankan perintah ini dengan `PAY_ID` diganti. Piti menandai lunas dan mengirim webhook.
+   ```bash
+   curl -s -X POST "https://pay.piti.id/v1/payments/PAY_ID/simulate" -H "Authorization: Bearer $(pbpaste)"
+   ```
+   Di laptop tanpa secret, aplikasi memakai pembayaran tiruan (`/api/dev/fake-pay`).
+
+Sumber: <https://docs.piti.id/id/>, <https://pay.piti.id/openapi.yaml> (dibaca 2026-12-07)
+
 ---
 
 ## 4. Google OAuth — "Login dengan Google" (dikerjakan di Phase 3)
@@ -663,6 +696,7 @@ Bot bisa menjawab perintah dari chat-mu saja: `/hari_ini`, `/minggu`, `/bulan`, 
 |---|---|---|
 | Duitku sandbox | Kode Merchant, API Key | 4 |
 | Pakasir (per produk) | Slug, API Key, Webhook Secret | saat `payments.provider` = `"pakasir"` |
+| Piti (per produk) | Secret key `lbp_test_…`, Webhook secret `whsec_…` | saat `payments.provider` = `"piti"` |
 | Google | Client ID, Client Secret | 3 |
 | Resend | API Key | 3 |
 | OpenPanel | Client ID | 6–7 |

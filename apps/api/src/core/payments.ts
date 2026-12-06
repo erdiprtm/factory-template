@@ -6,6 +6,7 @@ import {
   FakeProvider,
   PakasirProvider,
   type PaymentProvider,
+  PitiProvider,
 } from "@factory/core/billing";
 
 export type PaymentEnv = {
@@ -24,6 +25,12 @@ export type PaymentEnv = {
   PAKASIR_WEBHOOK_SECRET?: string;
   /** "sandbox" unless the human explicitly switches a product live (Operating rule 7, D-092). */
   PAKASIR_MODE?: string;
+  /** Piti secret key: lbp_test_… (sandbox) or lbp_live_… (only with PITI_MODE "live", D-140). */
+  PITI_API_KEY?: string;
+  /** The app's whsec_… webhook signing secret (Piti dashboard > Developer > app > Webhook). */
+  PITI_WEBHOOK_SECRET?: string;
+  /** "sandbox" unless the human explicitly switches production live (Operating rule 7, D-140). */
+  PITI_MODE?: string;
   /**
    * Tests only (APP_ENV=test, D-093): the provider the test runs on, whatever product.config.ts
    * chose, so the template's billing tests hold in a product on any provider. Ignored elsewhere.
@@ -31,7 +38,7 @@ export type PaymentEnv = {
   PAYMENTS_PROVIDER?: string;
 };
 
-const PROVIDERS = ["duitku", "doku", "pakasir"] as const;
+const PROVIDERS = ["duitku", "doku", "pakasir", "piti"] as const;
 
 /** product.config.ts payments.provider, or the test's own choice (APP_ENV=test only, D-093). */
 export function providerFor(env: Pick<PaymentEnv, "APP_ENV" | "PAYMENTS_PROVIDER">): (typeof PROVIDERS)[number] {
@@ -66,6 +73,15 @@ export function getProvider(env: PaymentEnv): PaymentProvider {
       webhookSecret: env.PAKASIR_WEBHOOK_SECRET,
       // Only the exact word "live" goes live; anything else stays sandbox.
       mode: env.PAKASIR_MODE === "live" && env.APP_ENV === "production" ? "live" : "sandbox",
+    });
+  }
+  if (provider === "piti" && env.PITI_API_KEY && env.PITI_WEBHOOK_SECRET) {
+    // The key decides Piti's mode; PitiProvider refuses a key of the other mode (a live key on a
+    // preview, or before the human set PITI_MODE "live"), so the environment answers 503.
+    return new PitiProvider({
+      apiKey: env.PITI_API_KEY,
+      webhookSecret: env.PITI_WEBHOOK_SECRET,
+      mode: env.PITI_MODE === "live" && env.APP_ENV === "production" ? "live" : "test",
     });
   }
   if (env.APP_ENV === "development" || env.APP_ENV === "test") {

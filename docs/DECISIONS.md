@@ -2858,4 +2858,19 @@ Myna Fit's `pnpm verify` failed twice for reasons that weren't bugs, on a laptop
   - the row is 61px tall at 390px and 1280px wide, and 75px at 360px (the text wraps to two lines); the sticky sheet was about 259px;
   - both buttons are 44px tall, the padding equals the row's height, there's no lock, and the page scrolls.
 
+## D-140: Piti as a payment provider (2026-12-07)
 
+- **Why.** Erdi chose Piti (piti.id, by Layerbeat, processed by the licensed PJP Manjo) as the main provider for cpns-app, with DOKU as fallback. Piti charges no QRIS fee up to Rp100.000, and cpns-app's plans are Rp29–79rb. The template had only duitku, doku and pakasir.
+- **Docs read 2026-12-07:** `https://pay.piti.id/openapi.yaml` and `docs.piti.id/id/` (quickstart, authentication, payment page, webhooks).
+- **Shape.** `PitiProvider` (`packages/core/src/billing/piti.ts`), a hosted-page provider like DOKU. `payments.provider: "piti"`.
+  - **Checkout:** `POST /v1/payments` with `Authorization: Bearer lbp_…` and `Idempotency-Key` = our payment id (a retried request replays Piti's first answer). `reference` = our payment id, `return_url` = the return page, `expires_in` from our pending window, clamped to Piti's 60 s – 24 h. Redirect to `checkout_url`; `providerRef` = Piti's `pay_…` id.
+  - **Methods:** the first of `payments.methods`, validated in config: `qris` (QRIS only) or `any` (buyer picks on Piti's page). VA and card need extra fields and are left out until a product needs them.
+  - **Webhook** (`/api/webhooks/piti`): `LayerbeatPay-Signature: t=<unix>,v1=<hex>`; v1 = HMAC-SHA256(`whsec_` secret, `t + "." + raw body`), compared in constant time over the raw bytes. Rejected (401 + owner alert, D-112) when `|now − t| > 300 s` (both directions), when malformed, or when the event's `mode` doesn't match ours (wrong secret configured). Event `id` is the `webhook_events.event_key`, so at-least-once delivery counts once. `webhook.test`, `refund.*` and other events name no payment and are acknowledged and ignored.
+  - **Entitlement** only through `handleWebhook`: the verified event, then `GET /v1/payments/{id}` must say `paid` (never the body alone). A `paid` event Piti doesn't confirm yet answers 503 so Piti retries.
+  - **Missed webhook:** `statusFallbackMs` = 20 s, the same D-128 fallback as DOKU (return page, "Saya sudah bayar", cron). Piti allows 120 requests a minute per key.
+  - **Status map:** paid → paid; expired → expired (a late `paid` can still follow and settles); failed and refunded → failed; else pending. An answer about another `reference` is treated as pending.
+- **Sandbox only by default.** `PITI_MODE` var (`"sandbox"` in `wrangler.jsonc`, both envs). The provider is live only when `PITI_MODE` is `"live"` **and** `APP_ENV` is production, and it refuses a key of the other mode (`lbp_live_` in test mode or `lbp_test_` in live mode), so a live key on a preview makes payments answer 503 instead of charging. `simulatePaid()` (`/simulate`) refuses live mode.
+- **Secrets:** `PITI_API_KEY`, `PITI_WEBHOOK_SECRET` (`.dev.vars.example`, `check-bundle-secrets.mjs`). Human steps: `docs/SETUP_HUMAN.md` 3d. Locally without them, the hosted-page fake runs as for DOKU.
+- **Fake:** `FakePitiApi` (`piti-fake.ts`) answers create (with idempotent replay), get, list by reference and simulate, and builds webhooks signed exactly as Piti signs them.
+- **Digital products** (D-130) work with Piti, since it is a hosted page.
+- **Tests:** `packages/core/src/billing/piti.test.ts` (signature vs Node's HMAC, header parsing, the 5-minute window both ways, tamper/wrong secret/other mode, request shape, idempotent replay, status by id and by reference, key/mode guard); `apps/api/test/piti.test.ts` (paid flow on D1, dedupe by event id, retry until confirmed, unauthorized grants nothing, missed-webhook fallback, wiring).

@@ -1,4 +1,4 @@
-// Provider-agnostic payments (FACTORY_BLUEPRINT.md Section 6). Duitku, DOKU and Pakasir (D-092);
+// Provider-agnostic payments (FACTORY_BLUEPRINT.md Section 6). Duitku, DOKU, Pakasir (D-092) and Piti (D-140);
 // Xendit/Midtrans later need only a new class implementing this and a config switch.
 
 export type CheckoutInput = {
@@ -61,7 +61,7 @@ export interface PaymentProvider {
   readonly statusIntervalMs?: number;
   /**
    * Set when a provider whose webhook is the main path may still be asked now and then, as a
-   * fallback for a notification that never arrived (DOKU, D-128): the return page, "Saya sudah
+   * fallback for a notification that never arrived (DOKU, D-128; Piti, D-140): the return page, "Saya sudah
    * bayar" and the cron ask at most once per this many ms per payment. Unset for Duitku.
    */
   readonly statusFallbackMs?: number;

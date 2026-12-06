@@ -16,7 +16,7 @@ export const BASE = "http://localhost";
 // D-093: the suite runs on the hosted-page fake (vitest.config.ts PAYMENTS_PROVIDER) whatever the
 // product's payments.provider. A file that tests another provider calls usePaymentsProvider first.
 let paymentsProvider: string | undefined;
-export function usePaymentsProvider(provider: "duitku" | "doku" | "pakasir"): void {
+export function usePaymentsProvider(provider: "duitku" | "doku" | "pakasir" | "piti"): void {
   paymentsProvider = provider;
 }
 /** The Worker env these helpers send requests with. */
