@@ -4,6 +4,12 @@ Progress log, newest entry on top.
 
 ---
 
+## 2026-12-07: Product-owned site nav (D-142)
+
+- `apps/site/src/features/SiteHeader.astro` is the product's: the site's top nav on every page but ad landers, with core's props (`homeUrl`, `appUrl`, `path`, `signIn` with `signup_started`). The template's default is today's header, unchanged. Core keeps the skip link and the landers' logo-only header. For lolostes's playful nav (sync with `/sync-template`).
+
+---
+
 ## 2026-12-07: Founder price safe to switch on, founder renewal (D-141)
 
 - The 6 API tests that failed with `pricing.founderPrice` on assumed the normal price; they now assert what the server charged, so template tests pass with founder prices on or off. Full suite run both ways.

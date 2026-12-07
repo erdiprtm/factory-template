@@ -1,0 +1,27 @@
+---
+// PRODUCT-OWNED (D-142): the site's top navigation on every page except ad landers. Replace this
+// file to give the product its own nav. Core passes the props below (src/lib/header.ts); keep:
+// - one "Masuk" link with `{...signIn}` (href + data-event="signup_started", the funnel event);
+// - the home link (<HeaderBrand />, or your own to `homeUrl`);
+// - a <header> element, 44 px tap targets, and the page's own CTA as the one filled button (D-077).
+// Core still renders the skip link, the lander's logo-only header (minimal) and the analytics.
+// Client scripts here: bundled <script> only (CSP script-src 'self'), no third-party tags (D-034).
+import HeaderBrand from "../components/HeaderBrand.astro";
+import type { SiteHeaderProps } from "../lib/header";
+
+type Props = SiteHeaderProps;
+
+const { signIn } = Astro.props;
+---
+
+<header class="border-b border-border">
+  <nav class="mx-auto flex w-full max-w-5xl items-center justify-between gap-4 px-5 py-4" aria-label="Utama">
+    <HeaderBrand />
+    <div class="flex items-center gap-1 text-sm sm:gap-2">
+      {/* 44 px tap targets; "Masuk" is outlined so the page's own CTA is the one filled button (D-077). */}
+      <a href="/harga/" class="inline-flex min-h-11 items-center rounded-md px-3 text-muted-foreground hover:text-foreground">Harga</a>
+      <a href="/harga/#faq" class="hidden min-h-11 items-center rounded-md px-3 text-muted-foreground hover:text-foreground sm:inline-flex">FAQ</a>
+      <a {...signIn} class="inline-flex min-h-11 items-center rounded-lg border border-input px-4 font-semibold hover:bg-accent">Masuk</a>
+    </div>
+  </nav>
+</header>

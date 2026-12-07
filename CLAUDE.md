@@ -12,7 +12,7 @@ The full design is in `FACTORY_BLUEPRINT.md`. Progress is in `docs/STATUS.md`, d
 
 | May edit in a product repo | Must not edit in a product repo |
 |---|---|
-| `apps/app/src/features/**` (incl. `messages.ts` for UI strings, `theme.ts` for component variants, `slots.tsx` for how core screens look), `apps/api/src/features/**` (incl. `user-data.ts` export/delete hooks), `apps/app/src/features/device-data.ts` (`onDeviceWipe`, D-106) | `apps/app/src/core/**`, `apps/api/src/core/**` |
+| `apps/app/src/features/**` (incl. `messages.ts` for UI strings, `theme.ts` for component variants, `slots.tsx` for how core screens look), `apps/site/src/features/**` (`SiteHeader.astro`: the site's top nav, D-142), `apps/api/src/features/**` (incl. `user-data.ts` export/delete hooks), `apps/app/src/features/device-data.ts` (`onDeviceWipe`, D-106) | `apps/app/src/core/**`, `apps/api/src/core/**`, `apps/site/src/layouts/Base.astro`, `apps/site/src/lib/**`, `apps/site/src/components/**` |
 | `product.config.ts`, `specs/**`, site content in `apps/site` | `packages/**` (core, db, ui, config), `factory.secrets.json` |
 | Route files in `apps/app/src/app/**` that only re-export a screen from `src/features/**` | Core route files (`quiz.tsx`, `sign-in.tsx`, `consent.tsx`, `(app)/_layout.tsx`, …) |
 | New `dependencies` in `apps/app` / `apps/api` `package.json` that a feature needs (D-047) | The template's own dependency versions, scripts and other `package.json` fields |
@@ -123,7 +123,7 @@ pnpm ai:eval          # compare AI models on the product's own photos (evals/, g
 ```
 apps/app        Expo app (web export now, iOS/Android later). src/core = template, src/features = product
 apps/api        Hono Worker: /api/* + serves the app's web export. src/core = template, src/features = product
-apps/site       Astro 7 site: landing, harga, SEO pages (src/content/seo → /artikel/<slug>), ad landers (src/content/landers → /l/<slug>), legal templates, OG images
+apps/site       Astro 7 site: landing, harga, SEO pages (src/content/seo → /artikel/<slug>), ad landers (src/content/landers → /l/<slug>), legal templates, OG images; src/features/SiteHeader.astro = product's top nav
 packages/config product.config.ts schema (defineProduct)
 packages/core   billing, entitlements, email, analytics, i18n (Phases 3–7); sell engine: attribution, meta, quiz, quota, pricing, economics
 packages/db     Drizzle schema + migrations (Phase 2)

@@ -1,0 +1,24 @@
+---
+// The logo/name home link (D-096), from product.brand.header. Core's lander header and the
+// product's SiteHeader (D-142) both use it. Extra attributes (class, …) are passed through.
+import { pathToFileURL } from "node:url";
+import { logoSize } from "../lib/logo.mjs";
+import { homeUrl, product } from "../lib/site";
+
+interface Props {
+  class?: string;
+  [attr: string]: unknown;
+}
+
+const { class: className = "inline-flex min-h-11 items-center gap-2 text-lg font-bold", ...rest } = Astro.props;
+// Header (D-096): the name as text, the logo, or both; the logo's width is read from the served file.
+const { show, logoHeight } = product.brand.header;
+// Astro builds from apps/site (pnpm --filter), so public/ is relative to the working directory.
+const logo = show === "name" ? null : logoSize(pathToFileURL(`${process.cwd()}/public/`), product.brand.logo, logoHeight);
+---
+
+<a href={homeUrl} class={className} {...rest}>
+  {/* Logo only: its alt is the name. With the name beside it, the image is decorative. */}
+  {logo && <img src={product.brand.logo} alt={show === "logo" ? product.name : ""} width={logo.width ?? undefined} height={logo.height} style={`height:${logo.height}px;width:auto`} />}
+  {show !== "logo" && product.name}
+</a>
