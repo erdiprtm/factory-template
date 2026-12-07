@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import { config } from "@factory/config/product";
 import { mockProvider } from "@factory/core/ai";
+import { currentPrice } from "@factory/core/billing";
 import { requiredConsents } from "@factory/core/consents";
 import { capturedEmails } from "@factory/core/email";
 import { grantTrial } from "@factory/core/entitlements";
@@ -76,6 +77,12 @@ type Plan = (typeof config.plans)[number];
 // The schema requires at least one plan.
 export const firstPlan = config.plans[0] as Plan;
 export const lastPlan = (config.plans[config.plans.length - 1] ?? firstPlan) as Plan;
+/**
+ * What a new buyer is charged for a plan right now: the founder price while its slots last when the
+ * product turns it on, else priceIdr (D-116). Tests assert this, so they pass with founderPrice on or off.
+ */
+export const priceNow = async (plan: Plan) =>
+  (await currentPrice(drizzle(env.DB, { schema }), plan, config.pricing.founderPrice)).priceIdr;
 
 // A paid route that exists only in tests, behind the real sessionMiddleware + requireAccess.
 // Template tests use it instead of the example feature, which products delete (D-032).

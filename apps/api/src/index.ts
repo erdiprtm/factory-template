@@ -61,7 +61,7 @@ import { type NotifyEnv, ownerAlert } from "./core/notify";
 import { afterPaymentSettled, afterStatusCheck } from "./core/payment-events";
 import { configuredProvider, fakePakasirServer, fakeProvider, type PaymentEnv } from "./core/payments";
 import { clientIp, type RateLimitEnv, rateLimit } from "./core/rate-limit";
-import { requireSession, type SessionVariables, sessionMiddleware } from "./core/session";
+import { readSessionUser, requireSession, type SessionVariables, sessionMiddleware } from "./core/session";
 import { completeSignup } from "./core/signup";
 import { revenueCatWebhook, type StoreEnv } from "./core/store-billing";
 import { answerUpdate, type BotEnv, botReady, verifiedWebhook } from "./core/telegram-bot";
@@ -456,15 +456,21 @@ const routes = app
   })
   .get("/quiz", async (c) => c.json({ responses: await quizResponsesFor(db(c.env), c.get("user").id) }))
   // Each plan's price right now (D-116): the founder price and slots left while it lasts. Public:
-  // /pricing shows it before checkout. Checkout decides the amount again itself.
+  // /pricing shows it before checkout. Checkout decides the amount again itself. With
+  // founderRenewal (D-141), a signed-in founder buyer sees the price they keep (`kept`).
   .get("/pricing", async (c) => {
+    const userId = config.pricing.founderRenewal ? ((await readSessionUser(c.env, c.req.raw))?.id ?? null) : null;
+    const renewal = { founderRenewal: config.pricing.founderRenewal, userId };
     const plans = await Promise.all(
       config.plans.map(async (plan) => {
-        const now = await currentPrice(db(c.env), plan, config.pricing.founderPrice);
+        const now = await currentPrice(db(c.env), plan, config.pricing.founderPrice, renewal);
         return {
           id: plan.id,
           priceIdr: now.priceIdr,
-          founder: now.founder && plan.founder ? { priceIdr: plan.founder.priceIdr, left: now.founder.left } : null,
+          founder:
+            now.founder && plan.founder
+              ? { priceIdr: plan.founder.priceIdr, left: now.founder.left, kept: now.founder.kept }
+              : null,
         };
       }),
     );
@@ -509,6 +515,7 @@ const routes = app
       method: provider.needsMethod ? method : undefined,
       origin,
       founderPrice: config.pricing.founderPrice,
+      founderRenewal: config.pricing.founderRenewal,
       attribution: paymentAttribution(await attributionFor(db(c.env), user.id)),
     }).catch((err: unknown) => {
       // The payment row is marked failed; the buyer sees "try again".

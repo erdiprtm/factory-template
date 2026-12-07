@@ -93,7 +93,8 @@ describe("Conversions API", () => {
       event_name: "Purchase",
       event_id: paymentId,
       action_source: "website",
-      custom_data: { value: firstPlan.priceIdr, currency: "IDR" },
+      // What was paid: the founder price when that applies (D-116).
+      custom_data: { value: payment.amountIdr, currency: "IDR" },
     });
     expect(sent.user_data).toMatchObject({
       fbp: "fb.1.1596403881668.1116446470",

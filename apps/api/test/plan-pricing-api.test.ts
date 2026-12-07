@@ -2,7 +2,7 @@ import { env } from "cloudflare:workers";
 import { describe, expect, it, vi } from "vitest";
 
 // D-116: GET /api/pricing and checkout charge the founder price decided on the server, with a
-// product config that turns it on (D-078). resetModules + doMock, as in telegram-bot.test.ts.
+// product config that turns it on (D-078), founder renewal included (D-141). resetModules + doMock, as in telegram-bot.test.ts.
 vi.resetModules();
 vi.doMock("@factory/config/product", async (orig) => {
   const real = (await orig()) as { config: { plans: object[] } & Record<string, unknown> };
@@ -10,7 +10,7 @@ vi.doMock("@factory/config/product", async (orig) => {
     ...real,
     config: {
       ...real.config,
-      pricing: { founderPrice: true, tiers: {} },
+      pricing: { founderPrice: true, founderRenewal: true, tiers: {} },
       plans: [
         {
           id: "founder-api",
@@ -30,8 +30,11 @@ const { app } = await import("../src/index");
 const { fakeProvider } = await import("../src/core/payments");
 const { BASE, get, post, signInWithConsent } = await import("./helpers");
 
-type Prices = { plans: { id: string; priceIdr: number; founder: { priceIdr: number; left: number } | null }[] };
-const prices = async () => (await (await app.request(`${BASE}/api/pricing`, {}, env)).json()) as Prices;
+type Prices = {
+  plans: { id: string; priceIdr: number; founder: { priceIdr: number; left: number; kept: boolean } | null }[];
+};
+const prices = async (cookie?: string) =>
+  (await (await app.request(`${BASE}/api/pricing`, { headers: cookie ? { cookie } : {} }, env)).json()) as Prices;
 
 describe("GET /api/pricing and checkout (D-116)", () => {
   it("public; the founder price while slots last, then the normal price; the body's amount is ignored", async () => {
@@ -39,7 +42,7 @@ describe("GET /api/pricing and checkout (D-116)", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("cache-control")).toBe("no-store");
     expect((await prices()).plans).toEqual([
-      { id: "founder-api", priceIdr: 99000, founder: { priceIdr: 99000, left: 1 } },
+      { id: "founder-api", priceIdr: 99000, founder: { priceIdr: 99000, left: 1, kept: false } },
       { id: "plain-api", priceIdr: 149000, founder: null },
     ]);
 
@@ -69,5 +72,20 @@ describe("GET /api/pricing and checkout (D-116)", () => {
       amountIdr: number;
     }>();
     expect(pending.amountIdr).toBe(249000);
+
+    // Founder renewal (D-141): the founder sees the price they keep, and checkout charges it.
+    expect((await prices(cookie)).plans[0]).toEqual({
+      id: "founder-api",
+      priceIdr: 99000,
+      founder: { priceIdr: 99000, left: 0, kept: true },
+    });
+    expect((await prices(buyer)).plans[0]).toEqual({ id: "founder-api", priceIdr: 249000, founder: null });
+    const renewed = await (await post("/api/billing/checkout", cookie, { planId: "founder-api" })).json<{
+      paymentId: string;
+    }>();
+    const renewal = await (await get(`/api/billing/status?paymentId=${renewed.paymentId}`, cookie)).json<{
+      amountIdr: number;
+    }>();
+    expect(renewal.amountIdr).toBe(99000);
   });
 });

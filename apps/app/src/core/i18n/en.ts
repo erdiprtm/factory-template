@@ -240,6 +240,7 @@ export const en: Messages = {
   "pricing.bonus": "+ bonus",
   "pricing.founder": "Founder price",
   "pricing.founderLeft": "spots left",
+  "pricing.founderKept": "Your founder price still applies",
   "pricing.normalPrice": "Regular price",
   "upgrade.title": "Like the result? Unlock full access",
   "upgrade.freeLeft": "Free uses left:",

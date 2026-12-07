@@ -9,7 +9,7 @@ export type SessionVariables = { user: SessionUser | null };
  * With a dynamic baseURL, direct `auth.api.getSession` calls can't resolve the host and return
  * null, while the handler path resolves it from the request URL exactly like browser requests.
  */
-async function readSessionUser(env: Bindings, request: Request): Promise<SessionUser | null> {
+export async function readSessionUser(env: Bindings, request: Request): Promise<SessionUser | null> {
   // Build auth first, so a missing BETTER_AUTH_SECRET fails loudly (and the smoke test catches it).
   const auth = getAuth(env);
   const cookie = request.headers.get("cookie");

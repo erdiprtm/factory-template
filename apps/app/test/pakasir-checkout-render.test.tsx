@@ -113,8 +113,8 @@ describe("PlanCards with payments.provider pakasir", () => {
           ...real,
           plans: [{ id: "small", label: "Coba", months: 1, priceIdr: 5_000 }, ...real.plans],
           payments: { provider: "pakasir", methods: ["bri_va", "qris", "bni_va"] },
-          // Founder prices fetch /api/pricing, which this test's api mock doesn't serve (D-116).
-          pricing: { ...real.pricing, founderPrice: false },
+          // Founder prices and founder renewal (D-141) fetch /api/pricing, which this test's api mock doesn't serve (D-116).
+          pricing: { ...real.pricing, founderPrice: false, founderRenewal: false },
         },
       };
     });

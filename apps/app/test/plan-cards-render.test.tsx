@@ -2,8 +2,9 @@ import { render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 // D-116: tier headings, "+ bonus N bulan" and the founder price (with slots left) from the server.
+// D-141: a founder buyer who keeps their price sees that instead of the slots left.
 // Core message keys and core's own plan cards (no product slots), product config mocked (D-078, D-103).
-const m = vi.hoisted(() => ({ calls: 0 }));
+const m = vi.hoisted(() => ({ calls: 0, kept: false }));
 vi.mock("../../../product.config", async (orig) => {
   const real = ((await orig()) as { default: Record<string, unknown> }).default;
   return {
@@ -42,7 +43,7 @@ vi.mock("../src/core/api", () => ({
             json: async () => ({
               plans: [
                 { id: "p6", priceIdr: 99000, founder: null },
-                { id: "j12", priceIdr: 199000, founder: { priceIdr: 199000, left: 37 } },
+                { id: "j12", priceIdr: 199000, founder: { priceIdr: 199000, left: m.kept ? 0 : 37, kept: m.kept } },
               ],
             }),
           };
@@ -75,5 +76,16 @@ describe("PlanCards: tiers, bonus, founder price (D-116)", () => {
     expect(screen.getByText(`${t("pricing.buy")} Rp199.000`)).toBeTruthy();
     expect(screen.getByLabelText(`${t("pricing.normalPrice")} Rp349.000`)).toBeTruthy();
     expect(screen.queryByTestId("founder-p6")).toBeNull();
+  });
+
+  it("a founder buyer who keeps the price sees that it still applies (D-141)", async () => {
+    m.kept = true;
+    render(
+      <I18nProvider>
+        <PlanCards />
+      </I18nProvider>,
+    );
+    await waitFor(() => expect(screen.getByTestId("founder-j12").textContent).toBe(t("pricing.founderKept")));
+    expect(screen.getAllByText(`${t("pricing.buy")} Rp199.000`).length).toBeGreaterThan(0);
   });
 });

@@ -63,6 +63,7 @@ export {
   overduePayments,
   type Payment,
   type Plan,
+  paidFounderPrice,
   paymentCharge,
   paymentStatus,
   type SettleOutcome,

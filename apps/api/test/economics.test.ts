@@ -63,10 +63,13 @@ const economics = async (cookie: string, campaign: string) =>
 describe("ad spend → CAC and ROAS", () => {
   it("joins spend to buyers by utm_campaign", async () => {
     const campaign = `test-${crypto.randomUUID().slice(0, 8)}`;
-    await buyerFrom(campaign);
-    await buyerFrom(campaign);
+    const buyers = [await buyerFrom(campaign), await buyerFrom(campaign)];
+    // Revenue is what the buyers paid: the founder price when that applies (D-116).
+    let revenue = 0;
+    for (const { paymentId } of buyers)
+      revenue += (await db.select().from(payments).where(eq(payments.id, paymentId)).get())?.amountIdr ?? 0;
     const cookie = await admin();
-    const spend = firstPlan.priceIdr * 3; // 2 buyers → CAC 1.5 × price; ROAS = 2 × price / spend
+    const spend = firstPlan.priceIdr * 3; // 2 buyers → CAC = spend / 2; ROAS = revenue / spend
     expect(
       (await post("/api/admin/spend", cookie, { date: today, channel: "meta", campaign, amountIdr: spend })).status,
     ).toBe(200);
@@ -74,8 +77,8 @@ describe("ad spend → CAC and ROAS", () => {
     const e = await economics(cookie, campaign);
     const row = e.campaigns.find((c) => c.campaign === campaign);
     expect(row).toMatchObject({ spendIdr: spend, buyers: 2, cacIdr: Math.round(spend / 2) });
-    expect(row?.roasD7).toBeCloseTo((2 * firstPlan.priceIdr) / spend, 2);
-    expect(row?.roasD30).toBeCloseTo((2 * firstPlan.priceIdr) / spend, 2);
+    expect(row?.roasD7).toBeCloseTo(revenue / spend, 2);
+    expect(row?.roasD30).toBeCloseTo(revenue / spend, 2);
     const visitors = Object.fromEntries(e.funnel.map((s) => [s.step, s.visitors]));
     expect(visitors).toMatchObject({ lp_view: 2, cta_tap: 2, purchase: 2 });
   });

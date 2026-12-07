@@ -24,17 +24,18 @@ import { showsWebPrices } from "./web-prices";
 // Pakasir has no hosted page in the template: the app shows the method choice and the QR / VA.
 const ownCheckout = product.payments.provider === "pakasir";
 
-type LivePrice = { priceIdr: number; founder: { priceIdr: number; left: number } | null };
+type LivePrice = { priceIdr: number; founder: { priceIdr: number; left: number; kept: boolean } | null };
 
 /**
- * Each plan's price right now (D-116). Only with pricing.founderPrice on: the founder price and its
- * slots left come from the server (GET /api/pricing), which also decides the amount at checkout.
- * Until it answers, or when it fails, the normal prices show.
+ * Each plan's price right now (D-116). Only with pricing.founderPrice or founderRenewal (D-141) on:
+ * the founder price, its slots left, and whether this buyer keeps it come from the server
+ * (GET /api/pricing), which also decides the amount at checkout. Until it answers, or when it
+ * fails, the normal prices show.
  */
 function useLivePrices(): Record<string, LivePrice> {
   const [live, setLive] = useState<Record<string, LivePrice>>({});
   useEffect(() => {
-    if (!product.pricing.founderPrice) return;
+    if (!product.pricing.founderPrice && !product.pricing.founderRenewal) return;
     let alive = true;
     api.api.pricing
       .$get()
@@ -132,7 +133,9 @@ export function PlanCards() {
             const founder = live[plan.id]?.founder ?? null;
             const bonus = bonusLine(plan.bonusMonths, { bonus: t("pricing.bonus"), months: t("pricing.months") });
             const founderLabel = founder
-              ? `${t("pricing.founder")} · ${founder.left} ${t("pricing.founderLeft")}`
+              ? founder.kept
+                ? t("pricing.founderKept")
+                : `${t("pricing.founder")} · ${founder.left} ${t("pricing.founderLeft")}`
               : null;
             const normalPrice = founder ? formatIdr(product.plans.find((p) => p.id === plan.id)?.priceIdr ?? 0) : null;
             if (PlanSlot) {
