@@ -47,6 +47,32 @@ describe("built site", () => {
     }
   });
 
+  it("the product's header (D-142) keeps the skip link first and a signup_started 'Masuk' link", () => {
+    for (const path of ["index.html", "harga/index.html", "kontak/index.html"]) {
+      const html = page(path);
+      const skip = html.indexOf('href="#main"');
+      const header = html.match(/<header[\s\S]*?<\/header>/);
+      expect(skip, path).toBeGreaterThan(-1);
+      expect(skip, path).toBeLessThan(header?.index ?? -1);
+      // Every sign-in link in the header carries the funnel event, and there is one.
+      const signIns = (header?.[0] ?? "").match(/<a[^>]*href="[^"]*\/sign-in"[^>]*>/g) ?? [];
+      expect(signIns.length, path).toBeGreaterThan(0);
+      for (const a of signIns) expect(a, path).toContain('data-event="signup_started"');
+    }
+  });
+
+  it("landers keep core's logo-only header: one link, home, whatever the product's header is (D-035, D-142)", () => {
+    const dir = new URL("../src/content/landers/", import.meta.url);
+    const slugs = existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith(".md")) : [];
+    for (const file of slugs) {
+      const html = page(`l/${file.replace(/\.md$/, "")}/index.html`);
+      const header = html.match(/<header[\s\S]*?<\/header>/)?.[0] ?? "";
+      expect(html.indexOf('href="#main"'), file).toBeGreaterThan(-1);
+      expect(header.match(/<a\s/g) ?? [], file).toHaveLength(1);
+      expect(header, file).not.toContain("/sign-in");
+    }
+  });
+
   it("landers list the configured methods and follow the terms switch (D-109)", () => {
     // Every lander the product ships (products replace the template's example, D-035); none = nothing to check.
     const dir = new URL("../src/content/landers/", import.meta.url);
