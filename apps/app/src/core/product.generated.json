@@ -169,7 +169,8 @@
     "telegram": null
   },
   "nav": {
-    "adminTab": true
+    "adminTab": true,
+    "desktop": "top"
   },
   "app": {
     "permissions": {

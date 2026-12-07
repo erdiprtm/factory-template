@@ -84,3 +84,21 @@ export function navTestId(href: string): string {
   const slug = href.replace(/^\/+|\/+$/g, "").replaceAll("/", "-");
   return `nav-${slug || "home"}`;
 }
+
+/** Wide web screens get the top bar; phones and native get the bottom tab bar. */
+export const WIDE = 768;
+/** From here a product with nav.desktop "side" gets the left sidebar (D-144). */
+export const DESKTOP = 1024;
+
+export type NavPlacement = "top" | "bottom" | "side";
+
+/**
+ * Where the signed-in tabs go (D-048, D-144). Without product tabs: core's top bar everywhere. With
+ * them: bottom tabs under 768 px, the top bar above, and the sidebar from 1024 px when the product
+ * asks for it.
+ */
+export function navPlacement(width: number, hasProductTabs: boolean, desktop: "top" | "side" = "top"): NavPlacement {
+  if (!hasProductTabs) return "top";
+  if (width < WIDE) return "bottom";
+  return desktop === "side" && width >= DESKTOP ? "side" : "top";
+}

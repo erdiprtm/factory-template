@@ -2912,3 +2912,15 @@ Myna Fit's `pnpm verify` failed twice for reasons that weren't bugs, on a laptop
 - **Not changed.** What is checked (`smoke-checks*.json`), the commit match, the automatic rollback and the incident issue. A version that never goes live still fails, after about 2 minutes instead of 30 s.
 - **Alternative rejected:** polling Cloudflare's deployment API for rollout status. It adds a token scope and API coupling, while the commit check is what proves users get the new version.
 - **Tests:** `scripts/smoke-backoff.test.mjs` (the total stays between 100 and 150 s, the waits grow and are capped, the drill's 2 attempts wait once, and the flags are honoured).
+
+## D-144: Desktop sidebar for the signed-in app, opt-in with `nav.desktop: "side"` (2026-12-08)
+
+- **Why.** lolostes (cpns-app) wanted a left sidebar on desktop web, like most study dashboards. The layout (`(app)/_layout.tsx`, `core/nav/product-nav.tsx`) is core, and slots could only restyle the bottom tabs, so a product could not do it.
+- **Decision.**
+  - `product.nav.desktop`: `"top"` (default, today's bar) or `"side"`.
+  - `navPlacement(width, hasProductTabs, desktop)` in `core/nav/tabs.ts` is a pure helper. No product tabs: top. Under 768 px: bottom. With `"side"` from 1024 px: side. Otherwise: top. The 768–1023 px tablet range keeps the top bar, because a 240 px sidebar leaves too little room there.
+  - `SideNav` (240 px) shows the product name, the same tabs (`nav-*` test ids, D-087), the center action with `placement: "side"`, and a new display-only `sideNavFooter` slot at the bottom.
+- **Not changed.** Tabs, their order, Akun/Admin rules, phones, native, and every product that leaves the default.
+- **Left out:** hiding the sidebar on focus screens (an exam timer). A per-route rule can come later if a product needs it.
+- **Tests:** `nav.test.ts` (placement at each width boundary), `nav-render.test.tsx` (the sidebar finds tabs by target and navigates).
+

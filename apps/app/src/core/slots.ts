@@ -174,8 +174,11 @@ export type BillingReturnSlotProps = {
 };
 
 export type CenterActionSlotProps = {
-  /** "bottom": the phone tab bar's middle (room for a raised round button); "top": the wide web bar. */
-  placement: "bottom" | "top";
+  /**
+   * "bottom": the phone tab bar's middle (room for a raised round button); "top": the wide web bar;
+   * "side": the desktop sidebar, under the links (D-144).
+   */
+  placement: "bottom" | "top" | "side";
   /** Theme colors (native SVG can't read CSS variables). */
   colors: { primary: string; primaryForeground: string; mutedForeground: string; foreground: string };
 };
@@ -245,6 +248,11 @@ export type CoreSlots = {
    * the file: template tests import features/slots without mocks, and vitest can't load them.
    */
   centerAction?: ComponentType<CenterActionSlotProps>;
+  /**
+   * The bottom of the desktop sidebar (D-144, nav.desktop "side"): e.g. a streak and an avatar.
+   * Display only; the links above stay core's.
+   */
+  sideNavFooter?: ComponentType<{ colors: CenterActionSlotProps["colors"] }>;
   /** Icons for the tabs core adds (D-058): Beranda (without product tabs), Akun, Admin. */
   coreTabIcons?: Partial<Record<"home" | "account" | "admin", ComponentType<{ size: number; color: string }>>>;
   accountHeader?: ComponentType<HeaderSlotProps & { productName: string; logo: string }>;
