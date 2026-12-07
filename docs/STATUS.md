@@ -4,6 +4,14 @@ Progress log, newest entry on top.
 
 ---
 
+## 2026-12-07: Smoke test waits ~2 minutes before a rollback (D-143)
+
+- The post-deploy smoke test now retries 20 times with a growing delay (2 s up to 8 s, about 2 minutes in total) instead of 10 × 3 s.
+- Why: on cpns-app a good deploy was rolled back because the edge was still serving the old version 30 s later.
+- The logic is in `scripts/smoke-backoff.mjs` (tested). `deploy.yml` uses 20 attempts; the rollback drill keeps 2.
+
+---
+
 ## 2026-12-07: Product-owned site nav (D-142)
 
 - `apps/site/src/features/SiteHeader.astro` is the product's: the site's top nav on every page but ad landers, with core's props (`homeUrl`, `appUrl`, `path`, `signIn` with `signup_started`). The template's default is today's header, unchanged. Core keeps the skip link and the landers' logo-only header. For lolostes's playful nav (sync with `/sync-template`).

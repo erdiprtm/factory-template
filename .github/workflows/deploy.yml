@@ -177,7 +177,8 @@ jobs:
         env:
           # The drill expects a commit that can never be live, so the check fails after a real deploy.
           EXPECT: ${{ inputs.rollback_drill && 'rollback-drill-never-live' || github.sha }}
-          ATTEMPTS: ${{ inputs.rollback_drill && '2' || '10' }}
+          # ~2 minutes with a growing delay (D-143): a slow edge rollout must not trigger a rollback.
+          ATTEMPTS: ${{ inputs.rollback_drill && '2' || '20' }}
         run: node scripts/smoke-test.mjs "$PRODUCTION_URL" --expect-commit "$EXPECT" --attempts "$ATTEMPTS"
 
       # Marketing site (apps/site), deployed after the app is healthy.

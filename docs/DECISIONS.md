@@ -2901,3 +2901,14 @@ Myna Fit's `pnpm verify` failed twice for reasons that weren't bugs, on a laptop
   - `src/components/HeaderBrand.astro`: the logo/name home link from `brand.header` (D-096), used by both headers.
 - **Guarded by `apps/site/test/build.test.ts`:** on `/`, `/harga/`, `/kontak/` the skip link comes before `<header>` and the header has at least one `/sign-in` link, each with `data-event="signup_started"`; every lander's header has exactly one link (home) and no sign-in.
 - **Rules for a product's header** (in the file's comment): a `<header>` element, `{...signIn}` on "Masuk", 44 px tap targets, the page's CTA stays the one filled button (D-077), client code as a bundled `<script>` only (CSP), no trackers (D-034).
+
+## D-143: The smoke test waits about 2 minutes, with a growing delay, before a rollback (2026-12-07)
+
+- **Why.** On cpns-app (2026-12-07), `wrangler deploy` succeeded for 66fb325, but `/api/health` on workers.dev kept answering with the previous commit for the whole smoke-test window (10 attempts × 3 s ≈ 30 s). The check failed, CI rolled back a good release and opened an incident. The next deploy, with the same steps, passed. So the cause was a slow edge rollout, not a broken deploy.
+- **Decision.** `scripts/smoke-test.mjs` waits between attempts using `retryDelays` (`scripts/smoke-backoff.mjs`).
+  - Defaults: 20 attempts; the first wait is 2 s, growing ×1.25 and capped at 8 s, about 2 minutes in total.
+  - A version that is live at once still passes on attempt 1, so a healthy deploy is no slower.
+  - New flag `--max-delay-ms`. `deploy.yml` passes `--attempts 20` (the rollback drill keeps 2), and the PR preview and site smoke tests use the same defaults.
+- **Not changed.** What is checked (`smoke-checks*.json`), the commit match, the automatic rollback and the incident issue. A version that never goes live still fails, after about 2 minutes instead of 30 s.
+- **Alternative rejected:** polling Cloudflare's deployment API for rollout status. It adds a token scope and API coupling, while the commit check is what proves users get the new version.
+- **Tests:** `scripts/smoke-backoff.test.mjs` (the total stays between 100 and 150 s, the waits grow and are capped, the drill's 2 attempts wait once, and the flags are honoured).
