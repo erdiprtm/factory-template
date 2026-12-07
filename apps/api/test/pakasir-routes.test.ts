@@ -20,7 +20,7 @@ const { capturedEmails } = await import("@factory/core/email");
 const { app } = await import("../src/index");
 const { fakePakasirServer } = await import("../src/core/payments");
 const { runScheduled } = await import("../src/core/cron");
-const { firstPlan, get, PAID, post, signInWithConsent, usePaymentsProvider } = await import("./helpers");
+const { firstPlan, get, PAID, post, priceNow, signInWithConsent, usePaymentsProvider } = await import("./helpers");
 usePaymentsProvider("pakasir");
 
 const db = drizzle(env.DB, { schema });
@@ -45,14 +45,15 @@ describe("checkout", () => {
     const cookie = await signInWithConsent(uniqueEmail("pk-method"));
     expect((await post("/api/billing/checkout", cookie, { planId: firstPlan.id })).status).toBe(400);
     expect((await post("/api/billing/checkout", cookie, { planId: firstPlan.id, method: "bni_va" })).status).toBe(400);
+    const price = await priceNow(firstPlan);
     const { paymentId, redirectUrl, cookie: own } = await buy("pk-ok");
     expect(redirectUrl).toBe(`http://localhost/billing/pay?paymentId=${paymentId}`);
-    expect(api.txnFor(paymentId)?.amount).toBe(firstPlan.priceIdr);
+    expect(api.txnFor(paymentId)?.amount).toBe(price);
     const charge = (await (await get(`/api/billing/charge?paymentId=${paymentId}`, own)).json()) as Record<
       string,
       unknown
     >;
-    expect(charge).toMatchObject({ status: "pending", method: "qris", amountIdr: firstPlan.priceIdr, isSandbox: true });
+    expect(charge).toMatchObject({ status: "pending", method: "qris", amountIdr: price, isSandbox: true });
     expect(charge.qrString).toMatch(/^000201/);
     expect((await get(`/api/billing/charge?paymentId=${paymentId}`, cookie)).status).toBe(404);
   });

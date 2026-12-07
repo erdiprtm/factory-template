@@ -400,12 +400,15 @@ export const productSchema = z.object({
   // limit of paid buyers is reached (off by default: every plan charges priceIdr). tiers: the
   // heading shown above each group of plans with that `tier`, in this order; every tier a plan
   // names needs a label here. No tiers = one flat list, as before.
+  // founderRenewal (D-141): a buyer who paid a plan's founder price pays it again for that plan,
+  // even after the slots are gone or founderPrice is switched off (off by default).
   pricing: z
     .object({
       founderPrice: z.boolean().default(false),
+      founderRenewal: z.boolean().default(false),
       tiers: z.record(tierId, z.string().min(1).max(40)).default({}),
     })
-    .default({ founderPrice: false, tiers: {} }),
+    .default({ founderPrice: false, founderRenewal: false, tiers: {} }),
   // Duitku and DOKU show their hosted page; methods there only document intent (D-017). Pakasir
   // (D-092) uses the app's own checkout: methods are Pakasir codes, QRIS shown first. Piti (D-140)
   // shows its hosted page for the first method: "qris" or "any".

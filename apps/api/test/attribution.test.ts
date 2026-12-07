@@ -128,9 +128,10 @@ describe("attribution → payment → purchase/renewal", () => {
       (e) => e.event !== "signup_completed",
     );
     expect(events.map((e) => e.event).sort()).toEqual(["purchase", "renewal"]);
-    expect(
-      events.every((e) => e.anonId === anonId && e.utmCampaign === "c-buy" && e.valueIdr === firstPlan.priceIdr),
-    ).toBe(true);
+    expect(events.every((e) => e.anonId === anonId && e.utmCampaign === "c-buy")).toBe(true);
+    // Each event carries what was paid: the founder price when that applies (D-116).
+    const paid = await db.select().from(payments).where(eq(payments.userId, id));
+    expect(events.map((e) => e.valueIdr).sort()).toEqual(paid.map((p) => p.amountIdr).sort());
     expect(second).not.toBe(first);
   });
 

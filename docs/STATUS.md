@@ -4,6 +4,14 @@ Progress log, newest entry on top.
 
 ---
 
+## 2026-12-07: Founder price safe to switch on, founder renewal (D-141)
+
+- The 6 API tests that failed with `pricing.founderPrice` on assumed the normal price; they now assert what the server charged, so template tests pass with founder prices on or off. Full suite run both ways.
+- `pricing.founderRenewal` (default off): a buyer who paid a plan's founder price renews at it, even after the slots are gone or `founderPrice` is off. Slots count buyers, not payments. /pricing shows a founder "Harga founder kamu tetap berlaku". For cpns-app (sync with `/sync-template`).
+- `turbo.json` hashes `product.config.ts`, so tests rerun after a config change instead of replaying cached results.
+
+---
+
 ## 2026-12-07: Piti as a payment provider (D-140)
 
 - `payments.provider: "piti"` (methods `qris` or `any`): Piti's hosted checkout, a signed webhook (`LayerbeatPay-Signature`, 5-minute window, dedupe by event id) confirmed by Piti's status API before access, and the D-128 missed-webhook fallback. Sandbox (`lbp_test_`) unless production sets `PITI_MODE` "live". Human steps: SETUP_HUMAN 3d. For cpns-app.

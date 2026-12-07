@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { runScheduled } from "../src/core/cron";
 import { configuredProvider, fakeProvider } from "../src/core/payments";
 import { app } from "../src/index";
-import { firstPlan, get, lastPlan, PAID, post, signIn, signInWithConsent, startTrial } from "./helpers";
+import { firstPlan, get, lastPlan, PAID, post, priceNow, signIn, signInWithConsent, startTrial } from "./helpers";
 
 // Billing endpoints end to end with the FakeProvider (APP_ENV=test), against real local D1.
 const db = drizzle(env.DB, { schema });
@@ -65,6 +65,7 @@ describe("checkout → webhook → access", () => {
   it("pays, grants access, emails a receipt, and survives webhook replay", async () => {
     const email = uniqueEmail("buyer");
     const cookie = await signInWithConsent(email);
+    const price = await priceNow(lastPlan);
     const res = await post("/api/billing/checkout", cookie, { planId: lastPlan.id });
     expect(res.status).toBe(200);
     const { paymentId, redirectUrl } = await res.json<{ paymentId: string; redirectUrl: string }>();
@@ -88,7 +89,7 @@ describe("checkout → webhook → access", () => {
     const paid = await (await get(`/api/billing/status?paymentId=${paymentId}`, cookie)).json<{
       accessUntil: string | null;
     }>();
-    expect(paid).toMatchObject({ status: "paid", amountIdr: lastPlan.priceIdr });
+    expect(paid).toMatchObject({ status: "paid", amountIdr: price });
     const granted = await db.select().from(entitlements).where(eq(entitlements.paymentId, paymentId));
     expect(granted).toHaveLength(1);
     // "Aktif sampai" on the return screen (D-098): the access this payment just granted ends then.

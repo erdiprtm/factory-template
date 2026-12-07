@@ -1,5 +1,5 @@
 import { paymentCharges, payments, webhookEvents } from "@factory/db";
-import { and, count, eq, isNull, lt, lte, ne, or } from "drizzle-orm";
+import { and, countDistinct, eq, isNull, lt, lte, ne, or } from "drizzle-orm";
 import { type Db, type Entitlement, grantFromPayment } from "../entitlements";
 import { type Download, grantDownload } from "./digital";
 import type { PaymentProvider, ProviderStatus } from "./provider";
@@ -21,13 +21,14 @@ export function grantMonths(plan: Pick<Plan, "months" | "bonusMonths">): number 
 }
 
 /**
- * Founder slots left for a plan (D-116): its limit minus the payments already paid for it at the
- * founder price. Null when the plan has no founder price or the product hasn't turned it on.
+ * Founder slots left for a plan (D-116): its limit minus the buyers who already paid for it at the
+ * founder price. Buyers, not payments (D-141): a founder who renews at their price doesn't use a
+ * second slot. Null when the plan has no founder price or the product hasn't turned it on.
  */
 export async function founderSlotsLeft(db: Db, plan: Plan, founderPrice: boolean): Promise<number | null> {
   if (!founderPrice || !plan.founder) return null;
   const row = await db
-    .select({ n: count() })
+    .select({ n: countDistinct(payments.userId) })
     .from(payments)
     .where(
       and(eq(payments.planId, plan.id), eq(payments.status, "paid"), eq(payments.amountIdr, plan.founder.priceIdr)),
@@ -37,18 +38,46 @@ export async function founderSlotsLeft(db: Db, plan: Plan, founderPrice: boolean
 }
 
 /**
+ * Whether this user already paid for this plan at its founder price (D-141): with
+ * pricing.founderRenewal on, they renew at that price, slots or not.
+ */
+export async function paidFounderPrice(db: Db, plan: Plan, userId: string): Promise<boolean> {
+  if (!plan.founder) return false;
+  const row = await db
+    .select({ id: payments.id })
+    .from(payments)
+    .where(
+      and(
+        eq(payments.userId, userId),
+        eq(payments.planId, plan.id),
+        eq(payments.status, "paid"),
+        eq(payments.amountIdr, plan.founder.priceIdr),
+      ),
+    )
+    .get();
+  return Boolean(row);
+}
+
+/**
  * What a plan costs right now, decided on the server only (D-116): the founder price while slots
  * are left, else the normal price. Checkouts started while one slot is left may all get it: a
  * payment keeps the price it was offered (a few over `limit` at most, never a higher charge).
+ *
+ * `renewal` (D-141, pricing.founderRenewal): a buyer who already paid this plan's founder price
+ * keeps it (`kept: true`), even once the slots are gone or founderPrice is switched off.
  */
 export async function currentPrice(
   db: Db,
   plan: Plan,
   founderPrice: boolean,
-): Promise<{ priceIdr: number; founder: { left: number } | null }> {
+  renewal?: { founderRenewal: boolean; userId: string | null },
+): Promise<{ priceIdr: number; founder: { left: number; kept: boolean } | null }> {
+  if (!plan.founder) return { priceIdr: plan.priceIdr, founder: null };
   const left = await founderSlotsLeft(db, plan, founderPrice);
-  if (left === null || left === 0 || !plan.founder) return { priceIdr: plan.priceIdr, founder: null };
-  return { priceIdr: plan.founder.priceIdr, founder: { left } };
+  if (renewal?.founderRenewal && renewal.userId && (await paidFounderPrice(db, plan, renewal.userId)))
+    return { priceIdr: plan.founder.priceIdr, founder: { left: left ?? 0, kept: true } };
+  if (left === null || left === 0) return { priceIdr: plan.priceIdr, founder: null };
+  return { priceIdr: plan.founder.priceIdr, founder: { left, kept: false } };
 }
 export type Payment = typeof payments.$inferSelect;
 
@@ -72,6 +101,8 @@ export async function startCheckout(
     attribution?: Partial<Pick<Payment, "utmSource" | "utmMedium" | "utmCampaign" | "utmContent" | "fbclid">>;
     /** product.config.ts pricing.founderPrice (D-116): charge plan.founder.priceIdr while slots are left. */
     founderPrice?: boolean;
+    /** product.config.ts pricing.founderRenewal (D-141): a founder buyer renews at the founder price. */
+    founderRenewal?: boolean;
     /**
      * A one-time digital purchase without an account (D-130): `plan` is then the product (months 0),
      * `user.id` a guest id, and the provider returns the buyer to `returnPath(paymentId)`.
@@ -82,7 +113,10 @@ export async function startCheckout(
 ): Promise<{ paymentId: string; redirectUrl: string; amountIdr: number }> {
   const now = input.now ?? new Date();
   // The amount is decided here, from the config and the database: never from the browser.
-  const { priceIdr: amountIdr } = await currentPrice(db, input.plan, input.founderPrice ?? false);
+  const { priceIdr: amountIdr } = await currentPrice(db, input.plan, input.founderPrice ?? false, {
+    founderRenewal: input.founderRenewal ?? false,
+    userId: input.user.id,
+  });
   const paymentId = `pay_${crypto.randomUUID().replaceAll("-", "")}`;
   await db.insert(payments).values({
     id: paymentId,

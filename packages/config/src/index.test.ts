@@ -30,7 +30,7 @@ describe("defineProduct", () => {
   it("plans: tier, bonus months and founder price (D-116)", () => {
     const plan = { id: "12m", label: "12 bulan", months: 12, priceIdr: 249000 };
     const parsed = defineProduct({ ...base, plans: [plan], pricing: undefined });
-    expect(parsed.pricing).toEqual({ founderPrice: false, tiers: {} });
+    expect(parsed.pricing).toEqual({ founderPrice: false, founderRenewal: false, tiers: {} });
     expect(parsed.plans[0]).toEqual({ ...plan, bonusMonths: 0 });
     const full = {
       ...plan,
@@ -45,6 +45,12 @@ describe("defineProduct", () => {
     });
     expect(on.plans[0]).toEqual(full);
     expect(on.pricing.founderPrice).toBe(true);
+    expect(on.pricing.founderRenewal).toBe(false);
+    expect(defineProduct({ ...base, pricing: { founderRenewal: true } }).pricing).toEqual({
+      founderPrice: false,
+      founderRenewal: true,
+      tiers: {},
+    });
     expect(() => defineProduct({ ...base, plans: [{ ...plan, bonusMonths: -1 }] })).toThrow();
     expect(() => defineProduct({ ...base, plans: [{ ...plan, bonusMonths: 1.5 }] })).toThrow();
     expect(() => defineProduct({ ...base, plans: [{ ...plan, founder: { priceIdr: 249000, limit: 5 } }] })).toThrow(

@@ -7,7 +7,7 @@ import { drizzle } from "drizzle-orm/d1";
 import { describe, expect, it } from "vitest";
 import { fakeProvider } from "../src/core/payments";
 import { app } from "../src/index";
-import { firstPlan, get, post, signInWithConsent } from "./helpers";
+import { firstPlan, get, post, priceNow, signInWithConsent } from "./helpers";
 
 // Akun page API + UU PDP rights (access and erasure), against real local D1.
 const db = drizzle(env.DB, { schema });
@@ -72,6 +72,7 @@ describe("account deletion (right to erasure)", () => {
   it("removes personal data, keeps de-identified payments, and ends the session", async () => {
     const email = uniqueEmail("delete");
     const cookie = await signInWithConsent(email);
+    const price = await priceNow(firstPlan);
     const paymentId = await buy(cookie);
     const u = await db.select().from(user).where(eq(user.email, email)).get();
     const userId = u?.id ?? "";
@@ -87,7 +88,7 @@ describe("account deletion (right to erasure)", () => {
     const kept = await db.select().from(payments).where(eq(payments.id, paymentId)).get();
     expect(kept?.userId).toMatch(/^deleted:/);
     expect(kept?.rawPayload).toBeNull();
-    expect(kept?.amountIdr).toBe(firstPlan.priceIdr);
+    expect(kept?.amountIdr).toBe(price);
 
     expect((await get("/api/account/summary", cookie)).status).toBe(401);
   });

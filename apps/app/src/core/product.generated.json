@@ -104,6 +104,7 @@
   "digitalProducts": [],
   "pricing": {
     "founderPrice": false,
+    "founderRenewal": false,
     "tiers": {}
   },
   "payments": {
