@@ -4,6 +4,13 @@ Progress log, newest entry on top.
 
 ---
 
+## 2026-12-08: Desktop sidebar for the signed-in app (D-144)
+
+- New `nav.desktop` in `product.config.ts`: `"side"` puts the tabs in a 240 px left sidebar on web screens from 1024 px. Default `"top"`, so every existing product looks the same.
+- Phones and native keep the bottom bar; 768–1023 px keeps the top bar.
+- New slot `sideNavFooter` (streak, avatar at the bottom of the sidebar); `centerAction` gets `placement: "side"`.
+- Tests: `navPlacement` widths in `nav.test.ts`, the sidebar in `nav-render.test.tsx`. First user: cpns-app (lolostes).
+
 ## 2026-12-07: Smoke test waits ~2 minutes before a rollback (D-143)
 
 - The post-deploy smoke test now retries 20 times with a growing delay (2 s up to 8 s, about 2 minutes in total) instead of 10 × 3 s.

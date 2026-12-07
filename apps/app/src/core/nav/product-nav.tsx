@@ -8,10 +8,18 @@ import { productTabs } from "../../features/nav";
 import { slots } from "../../features/slots";
 import { useMe } from "../auth/use-me";
 import { type MessageKey, useI18n } from "../i18n";
-import { isActiveTab, type NavTab, navTabs, navTestId, splitForCenter, withCoreIcons } from "./tabs";
+import {
+  isActiveTab,
+  type NavPlacement,
+  type NavTab,
+  navPlacement,
+  navTabs,
+  navTestId,
+  splitForCenter,
+  withCoreIcons,
+} from "./tabs";
 
-/** Wide web screens get the top bar; phones and native get the bottom tab bar. */
-export const WIDE = 768;
+export { DESKTOP, WIDE } from "./tabs";
 
 function useTabs(): NavTab<MessageKey>[] {
   const me = useMe();
@@ -121,10 +129,58 @@ export function BottomNav() {
 }
 
 /**
- * The signed-in shell's navigation. Without product tabs it's the template's top bar everywhere.
- * With them: top bar on wide web, bottom tabs elsewhere (D-048).
+ * Left sidebar on desktop web (D-144, nav.desktop "side"): the product name, then the tabs as links
+ * with their icons, the center action, and the product's footer slot (streak, avatar) at the bottom.
  */
-export function useNavPlacement(): "top" | "bottom" {
+export function SideNav() {
+  const { t } = useI18n();
+  const router = useRouter();
+  const path = usePathname();
+  const colors = useNavColors();
+  const Center = slots.centerAction;
+  const Footer = slots.sideNavFooter;
+  return (
+    <View role="navigation" testID="nav-side" className="w-60 border-r border-border bg-card px-3 py-5">
+      <Text className="px-3 pb-5 text-lg font-bold text-foreground">{product.name}</Text>
+      <View className="gap-1">
+        {useTabs().map((tab) => {
+          const active = isActiveTab(path, tab.href);
+          const Icon = tab.icon;
+          return (
+            <Pressable
+              key={tab.href}
+              testID={navTestId(tab.href)}
+              role="link"
+              accessibilityState={{ selected: active }}
+              onPress={() => router.push(tab.href as never)}
+              className={cn("min-h-11 flex-row items-center gap-3 rounded-lg px-3", active && "bg-muted")}
+            >
+              {Icon ? <Icon size={20} color={active ? colors.primary : colors.mutedForeground} /> : null}
+              <Text className={active ? "font-semibold text-foreground" : "text-muted-foreground"}>{t(tab.label)}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      {Center ? (
+        <View className="pt-4">
+          <Center placement="side" colors={colors} />
+        </View>
+      ) : null}
+      {Footer ? (
+        <View className="mt-auto pt-4">
+          <Footer colors={colors} />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/**
+ * The signed-in shell's navigation (D-048, D-144). Without product tabs it's the template's top bar
+ * everywhere. With them: bottom tabs on phones and native, the top bar on wide web, and the sidebar
+ * from 1024 px when the product sets nav.desktop "side".
+ */
+export function useNavPlacement(): NavPlacement {
   const { width } = useWindowDimensions();
-  return productTabs.length === 0 || width >= WIDE ? "top" : "bottom";
+  return navPlacement(width, productTabs.length > 0, product.nav.desktop);
 }

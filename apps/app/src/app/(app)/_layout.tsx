@@ -10,7 +10,7 @@ import { useI18n } from "../../core/i18n";
 import { syncMarketingConsent } from "../../core/marketing";
 import { MarketingBanner } from "../../core/marketing-banner";
 import { setMonitoringUser } from "../../core/monitoring";
-import { BottomNav, TopNav, useNavPlacement } from "../../core/nav/product-nav";
+import { BottomNav, SideNav, TopNav, useNavPlacement } from "../../core/nav/product-nav";
 import { sendQuiz } from "../../core/quiz/send";
 import { takeAfterSignIn } from "../../core/quiz/storage";
 
@@ -49,8 +49,12 @@ export default function ProtectedLayout() {
   return (
     <View className="flex-1 bg-background">
       {placement === "top" ? <TopNav /> : null}
-      <View className="flex-1">
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: "transparent" } }} />
+      {/* Desktop sidebar (D-144): the screens sit to its right. */}
+      <View className={placement === "side" ? "flex-1 flex-row" : "flex-1"}>
+        {placement === "side" ? <SideNav /> : null}
+        <View className="flex-1">
+          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: "transparent" } }} />
+        </View>
       </View>
       {/* Above the tab bar, not under it (D-124); the root layout's copy steps aside meanwhile. */}
       <MarketingBanner where="tabs" />

@@ -608,7 +608,11 @@ export const productSchema = z.object({
     .default({ telegram: null }),
   // Navigation (D-111). adminTab: admins get an "Admin" tab (today's default); false puts an "Admin"
   // row in Akun instead, for a bar that's full (4 product tabs, or a center action).
-  nav: z.object({ adminTab: z.boolean().default(true) }).default({ adminTab: true }),
+  // desktop (D-144): "side" puts the signed-in tabs in a left sidebar on web screens >= 1024 px
+  // (phones and native keep the bottom bar, 768-1023 px keeps the top bar); "top" is today's bar.
+  nav: z
+    .object({ adminTab: z.boolean().default(true), desktop: z.enum(["top", "side"]).default("top") })
+    .default({ adminTab: true, desktop: "top" }),
   // What the app's web export may use (D-115): `pnpm theme` writes apps/app/public/_headers from it.
   // permissions.camera / .microphone: Permissions-Policy `camera=(self)` / `microphone=(self)` so
   // getUserMedia works on the app's own origin (false = `camera=()`, blocked). wasm: WebAssembly

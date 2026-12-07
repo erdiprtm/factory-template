@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isActiveTab, navTabs, splitForCenter, tabProblems } from "../src/core/nav/tabs";
+import { isActiveTab, navPlacement, navTabs, splitForCenter, tabProblems } from "../src/core/nav/tabs";
 import { productTabs } from "../src/features/nav";
 
 // Product navigation (D-048).
@@ -63,5 +63,21 @@ describe("center action and the Admin tab (D-111)", () => {
     const keys = { home: "h", account: "a", admin: "ad" };
     expect(navTabs([], { ...keys, isAdmin: true, adminTab: false }).map((t) => t.href)).toEqual(["/", "/account"]);
     expect(navTabs([], { ...keys, isAdmin: true }).map((t) => t.href)).toEqual(["/", "/account", "/admin"]);
+  });
+});
+
+describe("nav placement (D-048, D-144)", () => {
+  it("keeps the top bar without product tabs, whatever the width", () => {
+    expect(navPlacement(375, false, "side")).toBe("top");
+    expect(navPlacement(1440, false, "side")).toBe("top");
+  });
+
+  it("bottom under 768 px, top above, and the sidebar from 1024 px only when asked", () => {
+    expect(navPlacement(767, true, "side")).toBe("bottom");
+    expect(navPlacement(768, true, "side")).toBe("top");
+    expect(navPlacement(1023, true, "side")).toBe("top");
+    expect(navPlacement(1024, true, "side")).toBe("side");
+    expect(navPlacement(1440, true, "top")).toBe("top");
+    expect(navPlacement(1440, true)).toBe("top");
   });
 });

@@ -23,7 +23,7 @@ vi.mock("../src/features/nav", () => ({
   ],
 }));
 
-const { BottomNav, TopNav } = await import("../src/core/nav/product-nav");
+const { BottomNav, SideNav, TopNav } = await import("../src/core/nav/product-nav");
 const { I18nProvider, t } = await import("../src/core/i18n");
 
 describe("tabs by target, not label", () => {
@@ -37,6 +37,7 @@ describe("tabs by target, not label", () => {
   for (const [name, Nav] of [
     ["bottom bar", BottomNav],
     ["top bar", TopNav],
+    ["sidebar", SideNav],
   ] as const) {
     it(`${name}: a product label for /account is found by nav-account`, () => {
       pushed.length = 0;
