@@ -157,6 +157,27 @@ describe("built site", () => {
     }
   });
 
+  it("/harga's title names the product and the plan lengths, once (D-145)", () => {
+    const title = page("harga/index.html").match(/<title>([^<]+)<\/title>/)?.[1] ?? "";
+    expect(title.startsWith(`Harga ${product.name}: paket `)).toBe(true);
+    expect(title.split(product.name)).toHaveLength(2);
+  });
+
+  it("every SEO article ships Article JSON-LD with its own URL and date (D-145)", () => {
+    const slugs = readdirSync(new URL("artikel/", dist));
+    expect(slugs.length).toBeGreaterThan(0);
+    for (const slug of slugs) {
+      const html = page(`artikel/${slug}/index.html`);
+      const json = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)?.[1] ?? "[]";
+      const article = (JSON.parse(json) as { "@type": string; url: string; dateModified: string }[]).find(
+        (x) => x["@type"] === "Article",
+      );
+      expect(article, slug).toBeDefined();
+      expect(article?.url.endsWith(`/artikel/${slug}/`), slug).toBe(true);
+      expect(article?.dateModified, slug).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    }
+  });
+
   it("ships structured data, sitemap, robots and OG images", () => {
     expect(page("index.html")).toContain('"@type":"FAQPage"');
     expect(page("index.html")).toContain('"priceCurrency":"IDR"');

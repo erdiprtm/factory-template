@@ -4,6 +4,12 @@ Progress log, newest entry on top.
 
 ---
 
+## 2026-12-09: Article JSON-LD and a /harga title that says what it is (D-145)
+
+- Every SEO article (`/artikel/<slug>/`) now ships schema.org `Article` JSON-LD (headline, description, `dateModified` from `updated`, URL, OG image, the product as author and publisher), next to its FAQ.
+- `/harga`'s title is "Harga <name>: paket 1, 3 atau 12 bulan" (from the plans), without a second " | <name>". Base now skips the suffix for any title that already names the product.
+- Tests: `apps/site/test/build.test.ts` checks both on the built site.
+
 ## 2026-12-08: Desktop sidebar for the signed-in app (D-144)
 
 - New `nav.desktop` in `product.config.ts`: `"side"` puts the tabs in a 240 px left sidebar on web screens from 1024 px. Default `"top"`, so every existing product looks the same.
