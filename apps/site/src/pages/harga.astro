@@ -9,7 +9,7 @@ const site = Astro.site as URL;
 ---
 
 <Base
-  title="Harga"
+  title={`Harga ${product.name}: paket ${planLengths()}`}
   description={`Harga ${product.name}: paket ${planLengths()}, bayar sekali tanpa perpanjangan otomatis.${trialPhrase ? ` ${trialPhrase}.` : ""}`}
   og="harga"
   event="pricing_view"

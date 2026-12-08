@@ -21,7 +21,8 @@ interface Props {
 const { title, description, og = "home", jsonLd = [], event = "site_view", minimal = false } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.site);
 const ogImage = new URL(`/og/${og}.png`, Astro.site);
-const fullTitle = title === product.name ? title : `${title} | ${product.name}`;
+// A title that already names the product (the home page, /harga) gets no " | name" suffix.
+const fullTitle = title.includes(product.name) ? title : `${title} | ${product.name}`;
 const year = new Date().getFullYear();
 const scheme = colorSchemeHead(product.brand.darkMode);
 // The marketing ask (D-107): only on a first visit to the site, in the product's words if it has

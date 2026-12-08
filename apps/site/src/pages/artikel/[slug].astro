@@ -4,7 +4,7 @@
 import { getCollection, render } from "astro:content";
 import Faq from "../../components/Faq.astro";
 import Base from "../../layouts/Base.astro";
-import { faqLd } from "../../lib/jsonld";
+import { articleLd, faqLd } from "../../lib/jsonld";
 import { appUrl, product } from "../../lib/site";
 
 export async function getStaticPaths() {
@@ -14,7 +14,9 @@ export async function getStaticPaths() {
 
 const { page } = Astro.props;
 const { Content } = await render(page);
-const ld = page.data.faq.length > 0 ? [faqLd(page.data.faq)] : [];
+const site = Astro.site as URL;
+const article = articleLd(site, { slug: page.id, ...page.data });
+const ld = page.data.faq.length > 0 ? [article, faqLd(page.data.faq)] : [article];
 ---
 
 <Base title={page.data.title} description={page.data.description} og={page.id} jsonLd={ld}>

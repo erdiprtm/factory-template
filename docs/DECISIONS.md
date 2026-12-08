@@ -2924,3 +2924,9 @@ Myna Fit's `pnpm verify` failed twice for reasons that weren't bugs, on a laptop
 - **Left out:** hiding the sidebar on focus screens (an exam timer). A per-route rule can come later if a product needs it.
 - **Tests:** `nav.test.ts` (placement at each width boundary), `nav-render.test.tsx` (the sidebar finds tabs by target and navigates).
 
+## D-145: Article JSON-LD on SEO pages, and a descriptive /harga title (2026-12-09)
+
+- **Why.** The first product's SEO/AEO audit (lolostes) found that articles carried only `FAQPage` data, so search engines and AI answer engines had no headline, date or publisher to cite. It also found that `/harga` was titled "Harga | <name>", which matches no search.
+- **Article.** `articleLd()` in `apps/site/src/lib/jsonld.ts` builds the data from the page's front matter. There is no `datePublished`, because the schema has only `updated`. The author is the product as an Organization, since articles have no named writers, and inventing people is ruled out.
+- **Title.** `/harga` reads "Harga <name>: paket <lengths>", matching how people search ("harga lolostes"). Base's rule changed from "equals the name" to "includes the name" so the brand isn't printed twice. A product page whose title already contains the name now loses its suffix, which is the intent.
+

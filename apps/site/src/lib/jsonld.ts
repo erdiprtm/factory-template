@@ -39,3 +39,22 @@ export function faqLd(items: { q: string; a: string }[] = faqs) {
     })),
   };
 }
+
+/** An SEO page (/artikel/<slug>/) as a schema.org Article, so search and AI answers can cite it. */
+export function articleLd(site: URL, page: { slug: string; title: string; description: string; updated: string }) {
+  const url = new URL(`/artikel/${page.slug}/`, site).href;
+  const org = { "@type": "Organization", name: product.name, url: site.href };
+  return {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    headline: page.title,
+    description: page.description,
+    dateModified: page.updated,
+    inLanguage: product.locale.default,
+    mainEntityOfPage: url,
+    url,
+    image: new URL(`/og/${page.slug}.png`, site).href,
+    author: org,
+    publisher: org,
+  };
+}
