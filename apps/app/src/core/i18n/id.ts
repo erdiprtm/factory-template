@@ -328,6 +328,7 @@ export const id = {
   "funnel.quiz_start": "Mulai kuis",
   "funnel.quiz_complete": "Selesai kuis",
   "funnel.first_result": "Hasil pertama",
+  "funnel.signup_completed": "Daftar",
   "funnel.paywall_view": "Lihat paket",
   "funnel.checkout_start": "Mulai bayar",
   "funnel.purchase": "Beli",

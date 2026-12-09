@@ -62,7 +62,7 @@ import { afterPaymentSettled, afterStatusCheck } from "./core/payment-events";
 import { configuredProvider, fakePakasirServer, fakeProvider, type PaymentEnv } from "./core/payments";
 import { clientIp, type RateLimitEnv, rateLimit } from "./core/rate-limit";
 import { readSessionUser, requireSession, type SessionVariables, sessionMiddleware } from "./core/session";
-import { completeSignup } from "./core/signup";
+import { completeSignup, touchBody } from "./core/signup";
 import { revenueCatWebhook, type StoreEnv } from "./core/store-billing";
 import { answerUpdate, type BotEnv, botReady, verifiedWebhook } from "./core/telegram-bot";
 import { apiBodyLimit } from "./core/uploads";
@@ -274,16 +274,6 @@ app.post("/api/dev/expire-access", async (c) => {
   return c.json({ ok: true as const });
 });
 
-const touchBody = z.object({
-  anonId: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/),
-  firstSeenAt: z.int().positive(),
-  landingPath: z.string().max(300).optional(),
-  utm_source: z.string().max(100).optional(),
-  utm_medium: z.string().max(100).optional(),
-  utm_campaign: z.string().max(200).optional(),
-  utm_content: z.string().max(200).optional(),
-  fbclid: z.string().max(500).optional(),
-});
 // Quiz answers (D-036): small and well-formed; the product's app validates their meaning.
 const quizValue = z.union([z.string().max(100), z.array(z.string().max(100)).min(1).max(8), z.number().finite()]);
 const quizBody = z.object({

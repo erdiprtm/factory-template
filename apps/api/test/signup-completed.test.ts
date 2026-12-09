@@ -81,4 +81,96 @@ describe("signup_completed from the server", () => {
     expect(event.event_id).toBe("signup_completed:u1");
     expect("custom_data" in event).toBe(false);
   });
+
+  // D-147: with consent before signup (quiz_last, D-043/D-074) the first signed-in /me records the
+  // signup before the app posts /api/attribution. The row must still carry the device and campaign.
+  describe("the signup row keeps its device and campaign (D-147)", () => {
+    const consentOnDevice = (anonId: string) =>
+      call("/api/anonymous-consents", {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: BASE, "x-anon-id": anonId },
+        body: JSON.stringify({ accept: required }),
+      });
+    const signupRow = async (userId: string) => (await rows(userId))[0];
+    const attribution = (userId: string) =>
+      db.select().from(schema.attributions).where(eq(schema.attributions.userId, userId)).get();
+
+    it("from the x-touch header the app sends with /me", async () => {
+      const anonId = anon();
+      const campaign = `touch-${crypto.randomUUID().slice(0, 8)}`;
+      const touch = {
+        anonId,
+        firstSeenAt: Date.now() - 60_000,
+        utm_source: "meta",
+        utm_campaign: campaign,
+        utm_content: "ad-1",
+        fbclid: "IwAR-click",
+      };
+      await consentOnDevice(anonId);
+      const cookie = await signIn(`signup-touch-${crypto.randomUUID()}@example.com`);
+      const res = await call("/api/me", {
+        headers: { cookie, "x-anon-id": anonId, "x-touch": encodeURIComponent(JSON.stringify(touch)) },
+      });
+      const userId = (await res.json<Me>()).user?.id as string;
+      expect(await signupRow(userId)).toMatchObject({
+        anonId,
+        utmSource: "meta",
+        utmCampaign: campaign,
+        utmContent: "ad-1",
+      });
+      // fbclid kept for Meta CAPI's fbc fallback.
+      expect(await attribution(userId)).toMatchObject({ anonId, fbclid: "IwAR-click", utmCampaign: campaign });
+      // The app's later /api/attribution changes nothing: first touch wins.
+      expect((await (await post("/api/attribution", cookie, touch)).json<{ saved: boolean }>()).saved).toBe(false);
+    });
+
+    it("from the device's own funnel events, with only x-anon-id; the app's post fills the rest", async () => {
+      const anonId = anon();
+      const campaign = `events-${crypto.randomUUID().slice(0, 8)}`;
+      await call("/api/events", {
+        method: "POST",
+        body: JSON.stringify({ anonId, utm_source: "meta", utm_campaign: campaign, events: [{ event: "lp_view" }] }),
+      });
+      await consentOnDevice(anonId);
+      const cookie = await signIn(`signup-events-${crypto.randomUUID()}@example.com`);
+      const userId = (await me(cookie, anonId)).user?.id as string;
+      expect(await signupRow(userId)).toMatchObject({ anonId, utmSource: "meta", utmCampaign: campaign });
+      await post("/api/attribution", cookie, {
+        anonId,
+        firstSeenAt: Date.now() - 3_600_000,
+        utm_campaign: "other",
+        utm_medium: "paid",
+        fbclid: "IwAR-later",
+      });
+      // Filled where empty, never overwritten.
+      expect(await attribution(userId)).toMatchObject({
+        anonId,
+        utmCampaign: campaign,
+        utmMedium: "paid",
+        fbclid: "IwAR-later",
+      });
+    });
+
+    it("on /consent too, and a touch for another device is ignored", async () => {
+      const anonId = anon();
+      const campaign = `screen-${crypto.randomUUID().slice(0, 8)}`;
+      const touch = { anonId: anon(), firstSeenAt: Date.now(), utm_campaign: campaign };
+      const cookie = await signIn(`signup-consent-${crypto.randomUUID()}@example.com`);
+      const userId = (await me(cookie)).user?.id as string;
+      await call("/api/consents", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          origin: BASE,
+          cookie,
+          "x-anon-id": anonId,
+          "x-touch": encodeURIComponent(JSON.stringify(touch)),
+        },
+        body: JSON.stringify({ accept: required }),
+      });
+      const row = await signupRow(userId);
+      expect(row?.anonId).toBe(anonId);
+      expect(row?.utmCampaign).toBeNull();
+    });
+  });
 });

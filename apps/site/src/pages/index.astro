@@ -14,7 +14,9 @@ const description = `${product.tagline} ${intro} Bayar dengan ${methodsSentence}
 // hero with ONE primary CTA → (proof strip: only true proof, add it once it exists) → one problem
 // in the reader's words → at most 3 mechanism points → how it works in 3 steps → pricing → FAQ →
 // a close that answers the last doubt, with the SAME CTA label as the hero.
-const cta = { label: trialPhrase ?? "Mulai sekarang", href: `${appUrl}/sign-in` };
+// The CTA opens the app's quiz, like a lander's (cta_tap, D-147); /quiz goes on to sign-in, or to the
+// public entry, for a product without a quiz. The header's "Masuk" stays signup_started.
+const cta = { label: trialPhrase ?? "Mulai sekarang", href: `${appUrl}/quiz` };
 const problem = {
   title: "Mau mulai, tapi selalu tertunda?",
   body: "Banyak yang sudah niat, lalu bingung harus mulai dari mana dan berhenti di minggu pertama.",
@@ -40,7 +42,7 @@ const ctaClass =
       {product.name} membantu kamu lebih cepat. {intro}
     </p>
     <div class="flex w-full flex-col items-start gap-4 sm:flex-row sm:items-center">
-      <a href={cta.href} data-event="signup_started" data-cta="hero" class={ctaClass}>{cta.label}</a>
+      <a href={cta.href} data-event="cta_tap" data-cta="hero" class={ctaClass}>{cta.label}</a>
       <a href="/harga/" class="inline-flex min-h-11 items-center font-semibold text-link underline-offset-4 hover:underline">Lihat harga</a>
     </div>
   </section>
@@ -99,7 +101,7 @@ const ctaClass =
       <p class="text-lg text-muted-foreground">
         Gratis {product.trial.days} hari tanpa kartu. Kalau tidak cocok, kamu tidak perlu membayar apa pun.
       </p>
-      <a href={cta.href} data-event="signup_started" data-cta="close" class={ctaClass}>{cta.label}</a>
+      <a href={cta.href} data-event="cta_tap" data-cta="close" class={ctaClass}>{cta.label}</a>
     </div>
   </section>
 </Base>
