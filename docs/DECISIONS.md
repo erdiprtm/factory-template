@@ -2938,13 +2938,6 @@ Myna Fit's `pnpm verify` failed twice for reasons that weren't bugs, on a laptop
   - The font is the system stack, so nothing waits for a web font.
 - **Not done here.** Shrinking the bundle itself (code splitting, lazy screens). It is the bigger, riskier change, so it gets its own decision if the splash isn't enough.
 
-## D-148: A product may ship no ad landers (2026-12-09)
-
-- A product can send every ad to its home page and delete `apps/site/src/content/landers/*`. The site still builds (Astro only warns about the empty collection), and the lander build test checks nothing when there are none.
-- First user: lolostes, whose founder chose one landing page with one headline for every ad. Attribution per ad still comes from `utm_content` on the ad link (D-033), so /admin keeps its per-ad funnel.
-- The scent rule for products that do ship landers is unchanged.
-
-
 ## D-147: The signup row keeps its device and campaign, a signup step in the funnel, and site CTAs to the quiz (2026-12-09)
 
 - **Why (found in lolostes, cpns-app).** Five funnel and attribution gaps:
@@ -2965,3 +2958,9 @@ Myna Fit's `pnpm verify` failed twice for reasons that weren't bugs, on a laptop
   5. **`quiz_start` once per run.** The stored progress keeps `startedAt`; a run that has it (or answers from before this change) doesn't start again, after a reload or back on the summary.
 - **No migration.** The columns already exist.
 - **Tests.** API: the signup row has anonId, source, campaign and content from `x-touch` (and fbclid on the attribution), from the device's events with only `x-anon-id` (the later post fills, never overwrites), and on `/consent`, where another device's touch is ignored. The funnel has the signup step, counted only after the step before; `funnelSteps` orders it per config. Core: the step's place in `FUNNEL_STEPS`. Site build: every link into `/quiz` carries `cta_tap`, and the article CTA leads there. App: one `quiz_start` across a reload and a return to the summary.
+
+## D-148: A product may ship no ad landers (2026-12-09)
+
+- A product can send every ad to its home page and delete `apps/site/src/content/landers/*`. The site still builds (Astro only warns about the empty collection), and the lander build test checks nothing when there are none.
+- First user: lolostes, whose founder chose one landing page with one headline for every ad. Attribution per ad still comes from `utm_content` on the ad link (D-033), so /admin keeps its per-ad funnel.
+- The scent rule for products that do ship landers is unchanged.
