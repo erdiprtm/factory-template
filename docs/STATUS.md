@@ -4,6 +4,12 @@ Progress log, newest entry on top.
 
 ---
 
+## 2026-12-09: Short public share links at /s/* (D-149)
+
+- `/s/*` now runs the Worker first. Core mounts the product's `apps/api/src/features/share-pages.ts` router there (empty in the template), so a product can share `https://<host>/s/<id>` with og: tags instead of a link under `/api`.
+- Its responses get the API's strict headers; a path it doesn't answer is the app's shell, as before.
+- First user: lolostes' score links. Test: `apps/api/test/share-pages.test.ts`.
+
 ## 2026-12-09: A product may ship no ad landers (D-148)
 
 - The lander build test passes when a product has no landers, so a product can send every ad to its home page. Per-ad numbers still come from `utm_content`.

@@ -67,6 +67,7 @@ import { revenueCatWebhook, type StoreEnv } from "./core/store-billing";
 import { answerUpdate, type BotEnv, botReady, verifiedWebhook } from "./core/telegram-bot";
 import { apiBodyLimit } from "./core/uploads";
 import { exampleFeature } from "./features/example";
+import { sharePages } from "./features/share-pages";
 import { uploadLimits } from "./features/uploads";
 import { claimAnonymousData, exportProductData } from "./features/user-data";
 
@@ -87,7 +88,7 @@ export type Bindings = AuthEnv &
     CF_VERSION_METADATA: { id: string; tag: string; timestamp: string };
     /** R2 bucket for users' files (D-049): `<slug>-files`, `<slug>-files-preview` on preview. */
     FILES?: FileBucket;
-    /** The app's web export (wrangler.jsonc assets). The Worker runs first only for /api and "/". */
+    /** The app's web export (wrangler.jsonc assets). The Worker runs first only for /api, /s and "/". */
     ASSETS: { fetch(req: Request): Promise<Response> };
   };
 
@@ -128,6 +129,21 @@ app.use("/api/*", (c, next) => (c.req.path === "/api/events" ? beaconHeaders(c, 
 // No endpoint takes more than a small JSON or form body, except the admin's ad-spend CSV import and
 // the product's upload routes (features/uploads.ts, D-044).
 app.use("/api/*", apiBodyLimit({ ...uploadLimits, "/api/admin/spend/import": 1024 * 1024 }));
+
+// /s/* (D-149): the product's public share pages (features/share-pages.ts), short links that run the
+// Worker first (wrangler.jsonc). What the product's router answers gets the API's strict headers; a
+// path it doesn't answer is the app's shell from the assets layer, unchanged, as before /s/* ran
+// worker-first (its headers come from apps/app/public/_headers).
+const appShellRequests = new WeakSet<Context>();
+app.use("/s/*", async (c, next) => {
+  await next();
+  if (!appShellRequests.has(c)) await sameOriginHeaders(c, async () => {});
+});
+app.route("/s", sharePages);
+app.all("/s/*", (c) => {
+  appShellRequests.add(c);
+  return c.env.ASSETS.fetch(c.req.raw);
+});
 
 // Only local dev needs CORS: Expo's dev server (:8081) calls wrangler dev (:8787).
 // Deployed, the app and API share one origin.

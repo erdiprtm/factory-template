@@ -16,8 +16,9 @@
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
     // "/" only for the one-domain landing redirect (D-068); /_expo/static/* for its cache rule
-    // (D-138: immutable only for a real file); everything else is assets first.
-    "run_worker_first": ["/", "/api", "/api/*", "/_expo/static/*"]
+    // (D-138: immutable only for a real file); /s/* for the product's share pages (D-149,
+    // src/features/share-pages.ts); everything else is assets first.
+    "run_worker_first": ["/", "/api", "/api/*", "/_expo/static/*", "/s/*"]
   },
   // Non-inheritable keys below must be repeated in env.preview.
   "vars": {
