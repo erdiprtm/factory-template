@@ -2938,3 +2938,9 @@ Myna Fit's `pnpm verify` failed twice for reasons that weren't bugs, on a laptop
   - The font is the system stack, so nothing waits for a web font.
 - **Not done here.** Shrinking the bundle itself (code splitting, lazy screens). It is the bigger, riskier change, so it gets its own decision if the splash isn't enough.
 
+## D-148: A product may ship no ad landers (2026-12-09)
+
+- A product can send every ad to its home page and delete `apps/site/src/content/landers/*`. The site still builds (Astro only warns about the empty collection), and the lander build test checks nothing when there are none.
+- First user: lolostes, whose founder chose one landing page with one headline for every ad. Attribution per ad still comes from `utm_content` on the ad link (D-033), so /admin keeps its per-ad funnel.
+- The scent rule for products that do ship landers is unchanged.
+

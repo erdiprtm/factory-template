@@ -4,6 +4,10 @@ Progress log, newest entry on top.
 
 ---
 
+## 2026-12-09: A product may ship no ad landers (D-148)
+
+- The lander build test passes when a product has no landers, so a product can send every ad to its home page. Per-ad numbers still come from `utm_content`.
+
 ## 2026-12-09: The app paints its name at once, before the bundle runs (D-146)
 
 - `apps/app/public/index.html` (from `renderSplash` in `scripts/gen-theme.mjs`) now has the product's name, and its icon when the PWA is on, inside `#root`. It uses the brand's background and primary colours, with dark mode when the brand has it, and a soft pulse that stops under reduced motion.
