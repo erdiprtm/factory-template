@@ -7,7 +7,7 @@ Progress log, newest entry on top.
 ## 2026-12-09: Signups keep their device and campaign; a sign-up step in the funnel (D-147)
 
 - `signup_completed` no longer loses its device and campaign when consent came before sign-up (or on `/consent`): the server attaches the device's touch first, from the new `x-touch` header the app sends with `/me` and `/consents`, else from the device's own funnel events. The app's later `/api/attribution` fills what's missing (fbclid) on the same device's row.
-- `/admin`'s funnel and the bot's `/funnel` have a "Daftar" step (after the first result with free uses before signup, else after the quiz). Default benchmark 0.4.
+- `/admin`'s funnel and the bot's `/funnel` have a "Daftar" step (after the first result when the product has a public entry screen, else after the quiz). Default benchmark 0.4.
 - Site: the home's hero and closing CTAs and the article CTA go to the app's `/quiz` with `cta_tap`; "Masuk" keeps `signup_started`.
 - The quiz sends `quiz_start` once per run, not again on a return to the summary.
 - Found in lolostes. Tests: `signup-completed.test.ts`, `economics.test.ts`, core `analytics`, site `build.test.ts`, app `quiz-info.test.tsx`.

@@ -51,14 +51,15 @@ const recheckBody = refundBody.extend({ grantMode: z.enum(["replace", "stack"]).
 
 /**
  * The funnel /admin shows. after_quiz puts the paywall before any result, so first_result drops out.
- * The signup step (D-147) follows the first result when visitors get one before signing up
- * (anonymousFreeUses, D-042); otherwise the quiz leads to sign-in, so it comes before first_result.
+ * The signup step (D-147) follows the first result when visitors get one before signing up, on the
+ * product's public entry screen (anonymousEntry, D-042/D-043); otherwise the quiz leads to sign-in,
+ * so it comes before first_result.
  */
 export const funnelSteps = (
-  funnel: Pick<typeof config.funnel, "paywallPlacement" | "anonymousFreeUses"> = config.funnel,
+  funnel: Pick<typeof config.funnel, "paywallPlacement" | "anonymousEntry"> = config.funnel,
 ) => {
   const steps: FunnelStep[] = FUNNEL_STEPS.filter((s) => s !== "signup_completed");
-  const at = funnel.anonymousFreeUses > 0 ? steps.indexOf("first_result") + 1 : steps.indexOf("first_result");
+  const at = funnel.anonymousEntry ? steps.indexOf("first_result") + 1 : steps.indexOf("first_result");
   steps.splice(at, 0, "signup_completed");
   return funnel.paywallPlacement === "after_quiz" ? steps.filter((s) => s !== "first_result") : steps;
 };

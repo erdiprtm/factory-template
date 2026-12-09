@@ -52,8 +52,8 @@ export type ClientFunnelEvent = (typeof CLIENT_FUNNEL_EVENTS)[number];
 /**
  * The ordered steps /admin's funnel view converts between (quiz_step repeats, so it's left out).
  * signup_completed (D-147) is the server's once-per-account signup row (D-122): here it follows the
- * first result, as in "pay for proof" (D-042); the API moves it before first_result for a product
- * whose visitors sign up right after the quiz (`funnelSteps`).
+ * first result, as in "pay for proof" (D-042/D-043); the API moves it before first_result for a
+ * product whose visitors sign up right after the quiz (`funnelSteps`).
  */
 export const FUNNEL_STEPS = [
   "lp_view",

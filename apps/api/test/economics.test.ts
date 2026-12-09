@@ -114,22 +114,22 @@ describe("ad spend → CAC and ROAS", () => {
     expect(visitors).toMatchObject({ lp_view: 2, signup_completed: 1, purchase: 1 });
   });
 
-  it("the signup step follows the first result with a free use before signup, else the quiz (D-147)", () => {
+  it("the signup step follows the first result with a public entry before signup, else the quiz (D-147)", () => {
     const tail = ["paywall_view", "checkout_start", "purchase"];
     const head = ["lp_view", "cta_tap", "quiz_start", "quiz_complete"];
-    expect(funnelSteps({ paywallPlacement: "after_first_result", anonymousFreeUses: 1 })).toEqual([
+    expect(funnelSteps({ paywallPlacement: "after_first_result", anonymousEntry: "/scan" })).toEqual([
       ...head,
       "first_result",
       "signup_completed",
       ...tail,
     ]);
-    expect(funnelSteps({ paywallPlacement: "after_first_result", anonymousFreeUses: 0 })).toEqual([
+    expect(funnelSteps({ paywallPlacement: "after_first_result", anonymousEntry: null })).toEqual([
       ...head,
       "signup_completed",
       "first_result",
       ...tail,
     ]);
-    expect(funnelSteps({ paywallPlacement: "after_quiz", anonymousFreeUses: 1 })).toEqual([
+    expect(funnelSteps({ paywallPlacement: "after_quiz", anonymousEntry: "/scan" })).toEqual([
       ...head,
       "signup_completed",
       ...tail,
