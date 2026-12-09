@@ -2938,3 +2938,24 @@ Myna Fit's `pnpm verify` failed twice for reasons that weren't bugs, on a laptop
   - The font is the system stack, so nothing waits for a web font.
 - **Not done here.** Shrinking the bundle itself (code splitting, lazy screens). It is the bigger, riskier change, so it gets its own decision if the splash isn't enough.
 
+
+## D-147: The signup row keeps its device and campaign, a signup step in the funnel, and site CTAs to the quiz (2026-12-09)
+
+- **Why (found in lolostes, cpns-app).** Five funnel and attribution gaps:
+  1. With consent before signup (D-043, `consentPlacement: "quiz_last"`, D-074), the first signed-in `/api/me` records `signup_completed` (D-122) before the app posts `/api/attribution`, which runs only once the signed-in area renders. The row had `anon_id` and `utm_campaign` null. The same held for `/consent` (default placement): the signed-in area renders after it. So per-campaign signups were wrong, the row fell out of the sequential funnel, and Meta CAPI's `fbc` lost its fbclid fallback.
+  2. The funnel went `first_result → paywall_view`, so the drop at sign-up was invisible.
+  3. The template home's hero and closing CTAs sent `signup_started` to `/sign-in`, not `cta_tap` to the quiz like a lander.
+  4. The SEO article's CTA did the same.
+  5. The quiz runner sent `quiz_start` again when a visitor who had finished came back to the summary (e.g. after sign-in), inflating the step.
+- **Decision.**
+  1. **The server attaches the device's touch before it records the signup** (`attachDeviceTouch` in `apps/api/src/core/signup.ts`, called by `completeSignup`, so both `/me` and `/consents`). It's done on the server, not by reordering the app's requests, because the order isn't the app's to guarantee (a reload, an old bundle, native). Source, in order:
+     - the `x-touch` header (URI-encoded JSON of the device's touch), which the web app now sends with `/me` and `/consents` (`touchHeaders()`); ignored unless its anonId is the `x-anon-id`;
+     - else the device's earliest first-party funnel event (`touchFromEvents`: UTM source, campaign, content, time);
+     - else the bare device id.
+     First touch still wins. Only when the stored row came from the **same device** does the app's later `/api/attribution` fill fields it lacked (fbclid, utm_medium, landing path; the earlier first-seen time). The signup row now also keeps `utm_content`.
+  2. **`signup_completed` is a funnel step** (`FUNNEL_STEPS`, between `first_result` and `paywall_view`). `funnelSteps()` puts it after `first_result` when the product has a public entry screen where visitors get a result before signing up (`funnel.anonymousEntry`, D-042/D-043; lolostes' Cek Level), else before it (the quiz leads to sign-in). D-038's rule is unchanged: a visitor counts at a step only if they reached the step before. Labels: "Daftar" / "Sign-up" in `/admin` and the bot's `/funnel`. New default benchmark `signup_completed: 0.4` (a starting point, like the others); `/funnel-diagnose` names it the **Sign-up** layer.
+  3. **Home CTAs** go to `${appUrl}/quiz` with `data-event="cta_tap"` (`/quiz` itself goes on to sign-in, or the public entry, for a product without a quiz). The header's "Masuk" keeps `signup_started` (D-142).
+  4. **The article CTA** does the same, with the same `appUrl` helper.
+  5. **`quiz_start` once per run.** The stored progress keeps `startedAt`; a run that has it (or answers from before this change) doesn't start again, after a reload or back on the summary.
+- **No migration.** The columns already exist.
+- **Tests.** API: the signup row has anonId, source, campaign and content from `x-touch` (and fbclid on the attribution), from the device's events with only `x-anon-id` (the later post fills, never overwrites), and on `/consent`, where another device's touch is ignored. The funnel has the signup step, counted only after the step before; `funnelSteps` orders it per config. Core: the step's place in `FUNNEL_STEPS`. Site build: every link into `/quiz` carries `cta_tap`, and the article CTA leads there. App: one `quiz_start` across a reload and a return to the summary.

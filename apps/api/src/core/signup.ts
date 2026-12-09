@@ -1,8 +1,17 @@
 import { config } from "@factory/config/product";
-import { recordSignupCompleted, signupEventId } from "@factory/core/attribution";
+import {
+  attributionFor,
+  isAnonId,
+  recordSignupCompleted,
+  saveAttribution,
+  signupEventId,
+  type Touch,
+  touchFromEvents,
+} from "@factory/core/attribution";
 import { missingConsents, requiredConsents } from "@factory/core/consents";
 import type { Db } from "@factory/core/entitlements";
 import { capiEvent, cleanFbId, fbcFromClick, readFbCookies, sendCapi } from "@factory/core/meta";
+import { z } from "zod";
 import { type AnalyticsEnv, experiment, serverAnalytics } from "./analytics";
 import { capiOptions, hasMarketingConsent, type MarketingEnv } from "./marketing";
 
@@ -11,6 +20,46 @@ import { capiOptions, hasMarketingConsent, type MarketingEnv } from "./marketing
  * newer accounts are counted here: the first deploy doesn't report old users as new signups.
  */
 export const SIGNUP_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+/** The device's touch as the app sends it (POST /api/attribution, and the x-touch header, D-147). */
+export const touchBody = z.object({
+  anonId: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/),
+  firstSeenAt: z.int().positive(),
+  landingPath: z.string().max(300).optional(),
+  utm_source: z.string().max(100).optional(),
+  utm_medium: z.string().max(100).optional(),
+  utm_campaign: z.string().max(200).optional(),
+  utm_content: z.string().max(200).optional(),
+  fbclid: z.string().max(500).optional(),
+});
+
+/** The touch in a request's `x-touch` header (URI-encoded JSON), only when it's this device's. */
+function headerTouch(request: Request, anonId: string): Touch | null {
+  const raw = request.headers.get("x-touch");
+  if (!raw || raw.length > 4000) return null;
+  try {
+    const parsed = touchBody.safeParse(JSON.parse(decodeURIComponent(raw)));
+    return parsed.success && parsed.data.anonId === anonId ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Attaches this device's touch to the account before its signup is recorded (D-147). The app posts
+ * /api/attribution only once the signed-in area renders, which is after the first /me (consent given
+ * before signup, D-043/D-074) and after /consent. Without this, signup_completed had no device and
+ * no campaign. The touch comes from the x-touch header the app sends with /me and /consents, else
+ * from the device's own funnel events (x-anon-id), else the bare device id; the app's later post
+ * fills what's missing.
+ */
+export async function attachDeviceTouch(db: Db, userId: string, request: Request): Promise<void> {
+  const anonId = request.headers.get("x-anon-id");
+  if (!isAnonId(anonId) || (await attributionFor(db, userId))) return;
+  const touch = headerTouch(request, anonId) ??
+    (await touchFromEvents(db, anonId)) ?? { anonId, firstSeenAt: Date.now() };
+  await saveAttribution(db, userId, touch);
+}
 
 /**
  * signup_completed (Meta CompleteRegistration), from the server, once per account (D-122): when the
@@ -29,6 +78,7 @@ export async function completeSignup(
 ): Promise<string | null> {
   if (now.getTime() - new Date(user.createdAt).getTime() > SIGNUP_WINDOW_MS) return null;
   if ((await missingConsents(db, user.id, requiredConsents(config.legal))).length > 0) return null;
+  await attachDeviceTouch(db, user.id, request);
   const { recorded, tag, attribution } = await recordSignupCompleted(db, { userId: user.id, experiment }, now);
   if (!recorded) return null;
   const eventId = signupEventId(user.id);

@@ -323,6 +323,7 @@ export const en: Messages = {
   "funnel.quiz_start": "Quiz start",
   "funnel.quiz_complete": "Quiz complete",
   "funnel.first_result": "First result",
+  "funnel.signup_completed": "Sign-up",
   "funnel.paywall_view": "Paywall view",
   "funnel.checkout_start": "Checkout start",
   "funnel.purchase": "Purchase",

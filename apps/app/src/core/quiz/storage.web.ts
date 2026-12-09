@@ -1,7 +1,8 @@
 import type { QuizAnswers } from "@factory/core/quiz";
 
 // Web: quiz progress survives reloads and the magic-link round trip (localStorage, per quiz id).
-export type QuizProgress = { answers: QuizAnswers; completedAt?: number; sentAt?: number };
+// startedAt: when this run's quiz_start was sent, so a return visit doesn't send it again (D-147).
+export type QuizProgress = { answers: QuizAnswers; startedAt?: number; completedAt?: number; sentAt?: number };
 const key = (quizId: string) => `factory.quiz.${quizId}`;
 
 export function loadQuizProgress(quizId: string): QuizProgress | null {

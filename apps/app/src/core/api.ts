@@ -17,6 +17,16 @@ export const api = hc<AppType>(apiBaseUrl(), {
   },
 });
 
+/**
+ * The device's whole touch (UTM tags, fbclid), for the requests that may record the signup: /me
+ * and /consents. The server attaches it to the account first, so signup_completed has its device
+ * and campaign even before sendTouch runs (D-147). Native has no touch, so no header.
+ */
+export function touchHeaders(): Record<string, string> {
+  const touch = currentTouch();
+  return touch ? { "x-touch": encodeURIComponent(JSON.stringify(touch)) } : {};
+}
+
 export async function fetchHealth() {
   const res = await api.api.health.$get();
   if (!res.ok) throw new Error(`health ${res.status}`);
@@ -24,7 +34,7 @@ export async function fetchHealth() {
 }
 
 export async function acceptConsents(accept: ("terms" | "privacy" | "sensitive_data" | "marketing")[]) {
-  const res = await api.api.consents.$post({ json: { accept } });
+  const res = await api.api.consents.$post({ json: { accept } }, { headers: touchHeaders() });
   if (!res.ok) throw new Error(`consents ${res.status}`);
   pixelSignup((await res.json()).signupEventId);
 }

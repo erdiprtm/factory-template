@@ -48,6 +48,12 @@ describe("funnel events", () => {
     expect(FUNNEL_STEPS[0]).toBe("lp_view");
     expect(FUNNEL_STEPS.at(-1)).toBe("purchase");
   });
+
+  it("the signup step sits between the first result and the paywall (D-147)", () => {
+    const at = (s: string) => FUNNEL_STEPS.indexOf(s as (typeof FUNNEL_STEPS)[number]);
+    expect(at("signup_completed")).toBe(at("first_result") + 1);
+    expect(at("paywall_view")).toBe(at("signup_completed") + 1);
+  });
 });
 
 describe("openPanelProvider", () => {

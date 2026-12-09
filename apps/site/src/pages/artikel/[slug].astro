@@ -34,7 +34,7 @@ const ld = page.data.faq.length > 0 ? [article, faqLd(page.data.faq)] : [article
     }
     <p class="mt-10 rounded-lg bg-accent p-5 text-accent-foreground">
       Informasi ini bersifat umum dan bukan pengganti tenaga profesional.
-      <a href={`${appUrl}/sign-in`} data-event="signup_started">
+      <a href={`${appUrl}/quiz`} data-event="cta_tap" data-cta="article">
         {product.trial.enabled ? `Coba ${product.name} ${product.trial.days} hari` : `Mulai pakai ${product.name}`}
       </a>.
     </p>
