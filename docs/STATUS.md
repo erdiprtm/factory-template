@@ -4,6 +4,10 @@ Progress log, newest entry on top.
 
 ---
 
+## 2026-12-09: A product may ship no ad landers (D-148)
+
+- The lander build test passes when a product has no landers, so a product can send every ad to its home page. Per-ad numbers still come from `utm_content`.
+
 ## 2026-12-09: Signups keep their device and campaign; a sign-up step in the funnel (D-147)
 
 - `signup_completed` no longer loses its device and campaign when consent came before sign-up (or on `/consent`): the server attaches the device's touch first, from the new `x-touch` header the app sends with `/me` and `/consents`, else from the device's own funnel events. The app's later `/api/attribution` fills what's missing (fbclid) on the same device's row.

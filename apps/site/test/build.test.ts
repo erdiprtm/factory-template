@@ -244,10 +244,10 @@ describe("built site", () => {
 
   it("ad landers: hook as the headline, one way forward to the quiz, noindex, not in the sitemap", () => {
     // Whichever lander the product ships first (products replace the template's example, D-035).
+    // A product that sends every ad to its home page ships none: nothing to check.
     const dir = new URL("../src/content/landers/", import.meta.url);
-    const file = readdirSync(dir)
-      .filter((f) => f.endsWith(".md"))
-      .sort()[0] as string;
+    const file = (existsSync(dir) ? readdirSync(dir) : []).filter((f) => f.endsWith(".md")).sort()[0];
+    if (!file) return;
     const hook = readFileSync(new URL(file, dir), "utf8").match(/^hook: "(.*)"$/m)?.[1] ?? "";
     const html = page(`l/${file.replace(/\.md$/, "")}/index.html`);
     expect(html).toContain(
