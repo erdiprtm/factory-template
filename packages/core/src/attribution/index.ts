@@ -20,8 +20,7 @@ export * from "./touch";
  * server may save a device's touch from its funnel events first, without fbclid or utm_medium.
  */
 export async function saveAttribution(db: Db, userId: string, touch: Touch, now = new Date()): Promise<boolean> {
-  const fill = (column: Column, value: string | undefined) =>
-    value === undefined ? column : sql`coalesce(${column}, ${value})`;
+  const fill = (column: Column, value: string | undefined) => sql`coalesce(${column}, ${value ?? null})`;
   const rows = await db
     .insert(attributions)
     .values({
