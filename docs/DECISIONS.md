@@ -2964,3 +2964,14 @@ Myna Fit's `pnpm verify` failed twice for reasons that weren't bugs, on a laptop
 - A product can send every ad to its home page and delete `apps/site/src/content/landers/*`. The site still builds (Astro only warns about the empty collection), and the lander build test checks nothing when there are none.
 - First user: lolostes, whose founder chose one landing page with one headline for every ad. Attribution per ad still comes from `utm_content` on the ad link (D-033), so /admin keeps its per-ad funnel.
 - The scent rule for products that do ship landers is unchanged.
+
+## D-149: Public share pages at /s/*, product-owned (2026-12-09)
+
+- **Why (found in lolostes, cpns-app).** A shared score link lived at `/api/practice/skor/<id>` (P-036), because the Worker ran first only for `/`, `/api/*` and `/_expo/static/*`; every other path got the app's shell, which can't carry per-link og: tags. The link people paste into WhatsApp was long and said "api".
+- **Decision.**
+  - `wrangler.jsonc` `run_worker_first` gains `"/s/*"`, a prefix reserved for **product-owned public share pages**.
+  - Core mounts `sharePages` from `apps/api/src/features/share-pages.ts` (product-owned, like `user-data.ts`) at `/s`. The template's router is empty.
+  - What the product's router answers gets the same strict headers as `/api/*` (CSP `default-src 'none'`, `frame-ancestors 'none'`, nosniff, HSTS, CORP same-origin): such a page is tags plus a meta refresh or a link into the app, with no scripts or styles.
+  - A path it doesn't answer goes to `ASSETS.fetch` unchanged: the app's shell with its `_headers`, exactly what `/s/...` returned before. So the template (and any product without share pages) behaves as before; only `/s` itself stays assets-first.
+  - No session middleware: these pages are public. Anything paid stays behind `requireAccess()` under `/api`.
+- **Tests.** `apps/api/test/share-pages.test.ts`, with the product's router mocked so it holds in every product: a mounted page and its image answer with the strict headers; an unanswered path, and every path with the empty default router, is the shell, without the API's CSP.
