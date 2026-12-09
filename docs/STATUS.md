@@ -4,6 +4,12 @@ Progress log, newest entry on top.
 
 ---
 
+## 2026-12-09: The app paints its name at once, before the bundle runs (D-146)
+
+- `apps/app/public/index.html` (from `renderSplash` in `scripts/gen-theme.mjs`) now has the product's name, and its icon when the PWA is on, inside `#root`. It uses the brand's background and primary colours, with dark mode when the brand has it, and a soft pulse that stops under reduced motion.
+- React replaces it on the first render. Measured on lolostes (throttled 4G, CPU 4× slower), the page stayed blank for ~4.1 s before.
+- Test: `gen-theme.test.mjs` checks the splash, its colours and the icon only with the PWA on.
+
 ## 2026-12-09: Article JSON-LD and a /harga title that says what it is (D-145)
 
 - Every SEO article (`/artikel/<slug>/`) now ships schema.org `Article` JSON-LD (headline, description, `dateModified` from `updated`, URL, OG image, the product as author and publisher), next to its FAQ.

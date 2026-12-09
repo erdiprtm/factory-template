@@ -173,7 +173,12 @@ describe("installable web app (D-080)", () => {
     expect(html).toContain(`<meta name="theme-color" content="${product.brand.tokens.colors.light.primary}" />`);
     expect(html).toContain('<link rel="apple-touch-icon" href="/apple-touch-icon.png" />');
     expect(html).toContain('<meta name="apple-mobile-web-app-capable" content="yes" />');
-    expect(html).toContain('<div id="root"></div>');
+    // D-146: the first paint is the name (and icon) inside #root, replaced by React on mount.
+    expect(html).toMatch(
+      /<div id="root"><div id="splash" aria-busy="true"><img src="\/icons\/icon-192.png"[^>]*\/><span>A &amp; &quot;B&quot;<\/span><\/div><\/div>/,
+    );
+    expect(html).toContain(`background:${product.brand.tokens.colors.light.background}`);
+    expect(html).toContain("prefers-reduced-motion");
     // D-127: link previews of the app shell show the name and tagline.
     const og = renderIndexHtml({ ...base, name: "Fit", tagline: 'Latihan & "protein"' });
     expect(og).toContain('<meta name="description" content="Latihan &amp; &quot;protein&quot;" />');
@@ -184,6 +189,7 @@ describe("installable web app (D-080)", () => {
     const off = renderIndexHtml({ ...base, pwa: { ...base.pwa, enabled: false } });
     expect(off).not.toContain("manifest");
     expect(off).not.toContain("apple-");
+    expect(off).not.toContain("<img");
   });
 
   it("makes every size from one source; transparent sources get the background behind padded icons", () => {

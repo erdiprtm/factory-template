@@ -2930,3 +2930,11 @@ Myna Fit's `pnpm verify` failed twice for reasons that weren't bugs, on a laptop
 - **Article.** `articleLd()` in `apps/site/src/lib/jsonld.ts` builds the data from the page's front matter. There is no `datePublished`, because the schema has only `updated`. The author is the product as an Organization, since articles have no named writers, and inventing people is ruled out.
 - **Title.** `/harga` reads "Harga <name>: paket <lengths>", matching how people search ("harga lolostes"). Base's rule changed from "equals the name" to "includes the name" so the brand isn't printed twice. A product page whose title already contains the name now loses its suffix, which is the intent.
 
+## D-146: A static first paint inside #root (2026-12-09)
+
+- **Why.** The web app showed a blank page until its ~1.6 MB entry bundle downloaded and ran. lolostes measured first paint at 4.1 s on a throttled phone. That is the first thing an ad visitor sees.
+- **Decision.** The generated `index.html` puts a splash in `#root`: the product name and icon on the brand background. React's root render replaces it, so no code removes it and nothing changes on native.
+  - Inline styles are allowed by the existing CSP (`style-src 'unsafe-inline'`, which react-native-web needs).
+  - The font is the system stack, so nothing waits for a web font.
+- **Not done here.** Shrinking the bundle itself (code splitting, lazy screens). It is the bigger, riskier change, so it gets its own decision if the splash isn't enough.
+
