@@ -255,6 +255,27 @@ export function renderManifest(product) {
  * not expo-router/head (which adds tags only once the bundle runs): browsers read the manifest and
  * the Apple tags from the HTML they load.
  */
+/**
+ * The first paint (D-146): the app's name (and icon, with the PWA on) on its background, inside
+ * #root, so a phone on a slow network sees the product within ~0.5 s instead of a blank page
+ * until the bundle runs (~4 s on throttled 4G). React replaces #root's children on its first
+ * render. Inline styles only: the CSP allows 'unsafe-inline' styles (react-native-web needs them).
+ */
+export function renderSplash(product) {
+  const { light, dark } = product.brand.tokens.colors;
+  const icon = product.pwa.enabled
+    ? `<img src="${PWA_FILES.icon192}" alt="" width="72" height="72" style="border-radius:18px" />`
+    : "";
+  const darkCss =
+    product.brand.darkMode && dark
+      ? `@media (prefers-color-scheme: dark){#splash{background:${dark.background};color:${dark.primary}}}`
+      : "";
+  return [
+    `    <style id="splash-style">#splash{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:${light.background};color:${light.primary};font:800 28px/1.2 system-ui,"Segoe UI",Roboto,sans-serif}#splash>*{animation:splash 1.2s ease-in-out infinite alternate}@keyframes splash{from{opacity:.55}to{opacity:1}}@media (prefers-reduced-motion: reduce){#splash>*{animation:none}}${darkCss}</style>`,
+    `    <div id="root"><div id="splash" aria-busy="true">${icon}<span>${escapeHtml(product.name)}</span></div></div>`,
+  ];
+}
+
 export function renderIndexHtml(product) {
   const pwaTags = product.pwa.enabled
     ? [
@@ -310,7 +331,7 @@ export function renderIndexHtml(product) {
     "    <noscript>",
     "      You need to enable JavaScript to run this app.",
     "    </noscript>",
-    '    <div id="root"></div>',
+    ...renderSplash(product),
     "  </body>",
     "</html>",
     "",
