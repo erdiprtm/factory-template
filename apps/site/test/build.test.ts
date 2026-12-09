@@ -216,6 +216,32 @@ describe("built site", () => {
     expect(page("index.html")).not.toContain("data-clarity");
   });
 
+  it("every link into the app's quiz is a cta_tap, also the home and article CTAs (D-147)", () => {
+    const htmlFiles = (dir: URL, rel = ""): string[] =>
+      readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+        e.isDirectory()
+          ? htmlFiles(new URL(`${e.name}/`, dir), `${rel}${e.name}/`)
+          : e.name.endsWith(".html")
+            ? [`${rel}${e.name}`]
+            : [],
+      );
+    const quizLinks = (html: string) => html.match(/<a[^>]*href="[^"]*\/quiz(\?[^"]*)?"[^>]*>/g) ?? [];
+    let total = 0;
+    for (const path of htmlFiles(dist)) {
+      for (const a of quizLinks(page(path))) {
+        expect(a, path).toContain('data-event="cta_tap"');
+        total++;
+      }
+    }
+    expect(total).toBeGreaterThan(0);
+    // The SEO article's CTA (template-owned page) leads to the quiz, not to sign-in.
+    for (const slug of readdirSync(new URL("artikel/", dist))) {
+      const html = page(`artikel/${slug}/index.html`);
+      expect(quizLinks(html).length, slug).toBeGreaterThan(0);
+      expect(html.match(/<article[\s\S]*?<\/article>/)?.[0] ?? "", slug).not.toContain('data-event="signup_started"');
+    }
+  });
+
   it("ad landers: hook as the headline, one way forward to the quiz, noindex, not in the sitemap", () => {
     // Whichever lander the product ships first (products replace the template's example, D-035).
     const dir = new URL("../src/content/landers/", import.meta.url);

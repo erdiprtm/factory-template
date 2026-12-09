@@ -1,11 +1,14 @@
 import { env } from "cloudflare:workers";
+import { config } from "@factory/config/product";
+import { requiredConsents } from "@factory/core/consents";
 import { entitlements, funnelEvents, payments, schema } from "@factory/db";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { describe, expect, it } from "vitest";
+import { funnelSteps } from "../src/core/admin";
 import { fakeProvider } from "../src/core/payments";
 import { app } from "../src/index";
-import { BASE, call, firstPlan, get, post, signInWithConsent } from "./helpers";
+import { BASE, call, firstPlan, get, post, signIn, signInWithConsent } from "./helpers";
 
 // Sell engine Module 6 (D-038) acceptance: /admin shows CAC and ROAS correctly for test spend.
 const db = drizzle(env.DB, { schema });
@@ -24,7 +27,6 @@ type Row = {
 type Economics = { campaigns: Row[]; totals: Row; funnel: { step: string; visitors: number; firstBad: boolean }[] };
 
 async function buyerFrom(campaign: string) {
-  const cookie = await signInWithConsent(uniqueEmail("econ"));
   const anonId = anon();
   await call("/api/events", {
     method: "POST",
@@ -41,6 +43,13 @@ async function buyerFrom(campaign: string) {
         "checkout_start",
       ].map((event) => ({ event })),
     }),
+  });
+  // Signs up on the same device (x-anon-id), so the signup step joins the device's funnel (D-147).
+  const cookie = await signIn(uniqueEmail("econ"));
+  await call("/api/consents", {
+    method: "POST",
+    headers: { "content-type": "application/json", origin: BASE, cookie, "x-anon-id": anonId },
+    body: JSON.stringify({ accept: requiredConsents(config.legal) }),
   });
   await post("/api/attribution", cookie, {
     anonId,
@@ -80,7 +89,51 @@ describe("ad spend → CAC and ROAS", () => {
     expect(row?.roasD7).toBeCloseTo(revenue / spend, 2);
     expect(row?.roasD30).toBeCloseTo(revenue / spend, 2);
     const visitors = Object.fromEntries(e.funnel.map((s) => [s.step, s.visitors]));
-    expect(visitors).toMatchObject({ lp_view: 2, cta_tap: 2, purchase: 2 });
+    expect(visitors).toMatchObject({ lp_view: 2, cta_tap: 2, signup_completed: 2, purchase: 2 });
+  });
+
+  it("the funnel has a signup step, counted only after the step before it (D-147, D-038)", async () => {
+    const campaign = `signup-${crypto.randomUUID().slice(0, 8)}`;
+    await buyerFrom(campaign);
+    // Signed up on a device that never reached the step before: not counted at the signup step.
+    const anonId = anon();
+    await call("/api/events", {
+      method: "POST",
+      body: JSON.stringify({ anonId, utm_campaign: campaign, events: [{ event: "lp_view" }] }),
+    });
+    const cookie = await signIn(uniqueEmail("econ-skip"));
+    await call("/api/consents", {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: BASE, cookie, "x-anon-id": anonId },
+      body: JSON.stringify({ accept: requiredConsents(config.legal) }),
+    });
+    const e = await economics(await admin(), campaign);
+    const steps = e.funnel.map((s) => s.step);
+    expect(steps).toEqual(funnelSteps());
+    const visitors = Object.fromEntries(e.funnel.map((s) => [s.step, s.visitors]));
+    expect(visitors).toMatchObject({ lp_view: 2, signup_completed: 1, purchase: 1 });
+  });
+
+  it("the signup step follows the first result with a free use before signup, else the quiz (D-147)", () => {
+    const tail = ["paywall_view", "checkout_start", "purchase"];
+    const head = ["lp_view", "cta_tap", "quiz_start", "quiz_complete"];
+    expect(funnelSteps({ paywallPlacement: "after_first_result", anonymousFreeUses: 1 })).toEqual([
+      ...head,
+      "first_result",
+      "signup_completed",
+      ...tail,
+    ]);
+    expect(funnelSteps({ paywallPlacement: "after_first_result", anonymousFreeUses: 0 })).toEqual([
+      ...head,
+      "signup_completed",
+      "first_result",
+      ...tail,
+    ]);
+    expect(funnelSteps({ paywallPlacement: "after_quiz", anonymousFreeUses: 1 })).toEqual([
+      ...head,
+      "signup_completed",
+      ...tail,
+    ]);
   });
 
   it("a re-entered day replaces the amount; CSV import upserts too", async () => {

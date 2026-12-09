@@ -25,6 +25,7 @@ Get the numbers from `/admin` → "Unit economics iklan" (funnel, per campaign, 
 | `lp_view → cta_tap` | **Lander scent** | does the headline repeat the ad's hook word for word? Is the CTA above the fold? Is the page slow (LCP > 2.5 s on 4G)? |
 | `cta_tap → quiz_start`, `quiz_start → quiz_complete` | **Onboarding** | fewer steps, easier first question, drop the step where people quit (look at `quiz_step`) |
 | `quiz_complete → first_result`, `first_result → paywall_view` | **Onboarding / aha** | get to the real result faster, make the result more specific to their answers |
+| `→ signup_completed` (after the first result, or after the quiz when there's no free use before signup, D-147) | **Sign-up** | fewer steps to an account (Google sign-in, the magic link's email arriving), say what the account keeps (the result, the plan), consent asked once |
 | `paywall_view → checkout_start`, `checkout_start → purchase` | **Offer** | price framing, the 12-month saving, trial, free uses, visible QRIS/e-wallet; check payment errors in `/admin` webhooks |
 | Purchases fine, ROAS D7 < 1.75 or LTV − CAC < 0 | **Offer / economics** | price, plan mix, renewal reminders; or the CAC target is unrealistic |
 

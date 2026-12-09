@@ -7,7 +7,7 @@ export { requireAdmin };
 import { config } from "@factory/config/product";
 import { adminStats, findUserByEmail, isAdminEmail, recentPayments, recentWebhookEvents } from "@factory/core/admin";
 import { loadDashboard, loadFeed } from "@factory/core/admin/dashboard";
-import { FUNNEL_STEPS } from "@factory/core/analytics";
+import { FUNNEL_STEPS, type FunnelStep } from "@factory/core/analytics";
 import { checkPaymentStatus, grantMonths } from "@factory/core/billing";
 import {
   deleteSpend,
@@ -49,11 +49,19 @@ const economicsQuery = z.object({ from: day.optional(), to: day.optional(), camp
 const refundBody = z.object({ paymentId: z.string().regex(/^pay_[0-9a-f]{32}$/) });
 const recheckBody = refundBody.extend({ grantMode: z.enum(["replace", "stack"]).optional() });
 
-/** The funnel /admin shows: after_quiz puts the paywall before any result, so first_result drops out. */
-export const funnelSteps = () =>
-  config.funnel.paywallPlacement === "after_quiz"
-    ? FUNNEL_STEPS.filter((s) => s !== "first_result")
-    : [...FUNNEL_STEPS];
+/**
+ * The funnel /admin shows. after_quiz puts the paywall before any result, so first_result drops out.
+ * The signup step (D-147) follows the first result when visitors get one before signing up
+ * (anonymousFreeUses, D-042); otherwise the quiz leads to sign-in, so it comes before first_result.
+ */
+export const funnelSteps = (
+  funnel: Pick<typeof config.funnel, "paywallPlacement" | "anonymousFreeUses"> = config.funnel,
+) => {
+  const steps: FunnelStep[] = FUNNEL_STEPS.filter((s) => s !== "signup_completed");
+  const at = funnel.anonymousFreeUses > 0 ? steps.indexOf("first_result") + 1 : steps.indexOf("first_result");
+  steps.splice(at, 0, "signup_completed");
+  return funnel.paywallPlacement === "after_quiz" ? steps.filter((s) => s !== "first_result") : steps;
+};
 const db = (env: Bindings) => drizzle(env.DB, { schema });
 
 /** /api/admin/*: portfolio numbers for this product (Section 7, Phase 7). */

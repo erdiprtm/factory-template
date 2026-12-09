@@ -6,7 +6,7 @@
 // are stored first-party (no consent needed: random ids, no personal data) so /admin can show the
 // funnel and per-campaign CAC/ROAS without asking a third party.
 import { attributions, funnelEvents, payments } from "@factory/db";
-import { and, eq, lt, ne, or } from "drizzle-orm";
+import { and, asc, type Column, eq, lt, ne, or, sql } from "drizzle-orm";
 import type { ClientFunnelEvent, FunnelEvent } from "../analytics";
 import type { Db } from "../entitlements";
 import { type Experiment, type ExperimentTag, experimentTag } from "../experiments";
@@ -14,8 +14,14 @@ import type { Attribution, Touch } from "./touch";
 
 export * from "./touch";
 
-/** Attaches a touch to a user (at signup). First touch wins: an existing row is never changed. */
+/**
+ * Attaches a touch to a user (at signup). First touch wins: an existing row keeps its values. Only
+ * when the row came from the same device does a fuller touch fill the fields it lacked (D-147): the
+ * server may save a device's touch from its funnel events first, without fbclid or utm_medium.
+ */
 export async function saveAttribution(db: Db, userId: string, touch: Touch, now = new Date()): Promise<boolean> {
+  const fill = (column: Column, value: string | undefined) =>
+    value === undefined ? column : sql`coalesce(${column}, ${value})`;
   const rows = await db
     .insert(attributions)
     .values({
@@ -33,7 +39,48 @@ export async function saveAttribution(db: Db, userId: string, touch: Touch, now 
     })
     .onConflictDoNothing()
     .returning({ id: attributions.id });
-  return rows.length > 0;
+  if (rows.length > 0) return true;
+  await db
+    .update(attributions)
+    .set({
+      utmSource: fill(attributions.utmSource, touch.utm_source),
+      utmMedium: fill(attributions.utmMedium, touch.utm_medium),
+      utmCampaign: fill(attributions.utmCampaign, touch.utm_campaign),
+      utmContent: fill(attributions.utmContent, touch.utm_content),
+      fbclid: fill(attributions.fbclid, touch.fbclid),
+      landingPath: fill(attributions.landingPath, touch.landingPath),
+      firstSeenAt: sql`min(${attributions.firstSeenAt}, ${Math.min(touch.firstSeenAt, now.getTime())})`,
+    })
+    .where(and(eq(attributions.userId, userId), eq(attributions.anonId, touch.anonId)));
+  return false;
+}
+
+/**
+ * A device's touch as its first-party funnel events know it (D-147): the earliest event's UTM tags
+ * and time. The server uses it when it must attach a touch before the app sends its own, so a
+ * signup isn't recorded without its device and campaign. Null when the device sent no event.
+ */
+export async function touchFromEvents(db: Db, anonId: string): Promise<Touch | null> {
+  const first = await db
+    .select({
+      utmSource: funnelEvents.utmSource,
+      utmCampaign: funnelEvents.utmCampaign,
+      utmContent: funnelEvents.utmContent,
+      createdAt: funnelEvents.createdAt,
+    })
+    .from(funnelEvents)
+    .where(eq(funnelEvents.anonId, anonId))
+    .orderBy(asc(funnelEvents.createdAt))
+    .limit(1)
+    .get();
+  if (!first) return null;
+  return {
+    anonId,
+    firstSeenAt: first.createdAt.getTime(),
+    ...(first.utmSource ? { utm_source: first.utmSource } : {}),
+    ...(first.utmCampaign ? { utm_campaign: first.utmCampaign } : {}),
+    ...(first.utmContent ? { utm_content: first.utmContent } : {}),
+  };
 }
 
 export type UserAttribution = typeof attributions.$inferSelect;
@@ -157,6 +204,7 @@ export async function recordSignupCompleted(
       step: null,
       utmSource: a?.utmSource ?? null,
       utmCampaign: a?.utmCampaign ?? null,
+      utmContent: a?.utmContent ?? null,
       valueIdr: null,
       experiment: tag?.experiment ?? null,
       variant: tag?.variant ?? null,

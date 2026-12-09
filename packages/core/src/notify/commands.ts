@@ -54,6 +54,7 @@ const STEP_LABELS: Record<string, string> = {
   quiz_start: "Mulai kuis",
   quiz_complete: "Selesai kuis",
   first_result: "Hasil pertama",
+  signup_completed: "Daftar",
   paywall_view: "Lihat paket",
   checkout_start: "Mulai bayar",
   purchase: "Beli",

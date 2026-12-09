@@ -67,4 +67,45 @@ describe("quiz info screens", () => {
     expect(s.events.filter(([e]) => e === "quiz_step").map(([, p]) => p.step)).toEqual([1, 2, 3, 4, 5]);
     expect(s.events.at(-1)?.[0]).toBe("quiz_complete");
   });
+
+  it("quiz_start fires once per run: not again after a reload mid-quiz or back on the summary (D-147)", () => {
+    const run = () =>
+      render(
+        <I18nProvider>
+          <QuizRunner quiz={quiz} onDone={() => {}} />
+        </I18nProvider>,
+      );
+    const starts = () => s.events.filter(([e]) => e === "quiz_start").length;
+    const first = run();
+    fireEvent.click(screen.getByTestId("quiz-info-next"));
+    fireEvent.click(screen.getByTestId("quiz-info-next"));
+    fireEvent.click(screen.getAllByTestId("quiz-option")[0] as HTMLElement);
+    expect(starts()).toBe(1);
+    expect(loadQuizProgress(quiz.id)?.startedAt).toBeTypeOf("number");
+    first.unmount();
+
+    // A reload mid-quiz resumes the same run.
+    const second = run();
+    for (let i = 0; i < 6 && !screen.queryByTestId("quiz-done"); i++) {
+      const next = screen.queryByTestId("quiz-info-next");
+      fireEvent.click(next ?? (screen.getAllByTestId("quiz-option")[0] as HTMLElement));
+    }
+    expect(screen.getByTestId("quiz-done")).toBeTruthy();
+    second.unmount();
+
+    // Back on the summary (e.g. after sign-in): still one quiz_start.
+    run();
+    expect(screen.getByTestId("quiz-done")).toBeTruthy();
+    expect(starts()).toBe(1);
+  });
+
+  it("answers stored before startedAt existed count as a started run", () => {
+    localStorage.setItem(`factory.quiz.${quiz.id}`, JSON.stringify({ answers: { a: "x" } }));
+    render(
+      <I18nProvider>
+        <QuizRunner quiz={quiz} onDone={() => {}} />
+      </I18nProvider>,
+    );
+    expect(s.events.filter(([e]) => e === "quiz_start")).toHaveLength(0);
+  });
 });

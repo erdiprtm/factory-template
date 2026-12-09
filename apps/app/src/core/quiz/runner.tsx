@@ -70,16 +70,21 @@ function Runner({
   consent,
 }: RunnerProps & { consent: InlineConsent }) {
   const { t } = useI18n();
-  const [answers, setAnswers] = useState(() => cleanAnswers(quiz, loadQuizProgress(quiz.id)?.answers));
+  const [stored] = useState(() => loadQuizProgress(quiz.id));
+  const [answers, setAnswers] = useState(() => cleanAnswers(quiz, stored?.answers));
   const [index, setIndex] = useState(() => firstOpenStep(quiz, answers));
   const shown = useMemo(() => frozenAnswers(answers), [answers]);
   const range = useMemo(() => questionRange(quiz), [quiz]);
-  const started = useRef(false);
+  // Once per run (D-147): a device that already started (or finished) this quiz doesn't start it
+  // again when it comes back, e.g. to the summary after sign-in. Answers stored before startedAt
+  // existed mean the run had started.
+  const startedAt = useRef(stored?.startedAt ?? (Object.keys(answers).length > 0 ? Date.now() : undefined));
 
   // On the first question, not on intro screens (D-129): the funnel's quiz_start stays comparable.
   useEffect(() => {
-    if (started.current || index < range.first) return;
-    started.current = true;
+    if (startedAt.current !== undefined || index < range.first) return;
+    startedAt.current = Date.now();
+    saveQuizProgress(quiz.id, { answers: {}, startedAt: startedAt.current });
     track("quiz_start", { quiz: quiz.id });
   }, [quiz.id, index, range.first]);
 
@@ -90,7 +95,11 @@ function Runner({
     const at = quiz.steps.indexOf(step);
     const done = at === range.last;
     setAnswers(next);
-    saveQuizProgress(quiz.id, { answers: next, ...(done ? { completedAt: Date.now() } : {}) });
+    saveQuizProgress(quiz.id, {
+      answers: next,
+      startedAt: startedAt.current,
+      ...(done ? { completedAt: Date.now() } : {}),
+    });
     // The question's number (info screens left out), as before D-129.
     track("quiz_step", { quiz: quiz.id, step: quiz.steps.slice(0, at + 1).filter(isQuestion).length });
     if (done) track("quiz_complete", { quiz: quiz.id });
@@ -104,7 +113,7 @@ function Runner({
     if (!step || !isValidAnswer(step, value)) return false;
     const next = { ...answers, [stepId]: value };
     setAnswers(next);
-    saveQuizProgress(quiz.id, { answers: next, completedAt: Date.now() });
+    saveQuizProgress(quiz.id, { answers: next, startedAt: startedAt.current, completedAt: Date.now() });
     return true;
   }
 
