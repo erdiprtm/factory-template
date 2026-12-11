@@ -29,7 +29,8 @@
     "DUITKU_MODE": "sandbox",
     "DOKU_MODE": "sandbox",
     "PAKASIR_MODE": "sandbox",
-    "PITI_MODE": "sandbox"
+    "PITI_MODE": "sandbox",
+    "MAYAR_MODE": "sandbox"
   },
   // Expire stale pending payments + renewal reminders. Preview runs none (see env.preview).
   "triggers": { "crons": ["*/30 * * * *"] },
@@ -59,7 +60,8 @@
         "DUITKU_MODE": "sandbox",
         "DOKU_MODE": "sandbox",
         "PAKASIR_MODE": "sandbox",
-        "PITI_MODE": "sandbox"
+        "PITI_MODE": "sandbox",
+        "MAYAR_MODE": "sandbox"
       },
       "triggers": { "crons": [] },
       "ratelimits": [

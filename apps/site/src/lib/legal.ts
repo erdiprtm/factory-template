@@ -54,6 +54,7 @@ const PAYMENT_PROCESSORS: Record<ProductConfig["payments"]["provider"], string> 
   doku: "DOKU",
   pakasir: "Pakasir",
   piti: "Piti",
+  mayar: "Mayar",
 };
 
 export const paymentProcessorName = (payments: ProductConfig["payments"]): string =>

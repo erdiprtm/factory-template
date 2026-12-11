@@ -234,6 +234,12 @@ export const PAKASIR_METHOD_CODES = [
  */
 export const PITI_METHOD_CODES = ["qris", "any"] as const;
 
+/**
+ * Mayar methods (D-150; @factory/core/billing MAYAR_METHOD_CODES): "any". Mayar's hosted page shows
+ * the channels switched on in the Mayar dashboard, whatever the API asks for.
+ */
+export const MAYAR_METHOD_CODES = ["any"] as const;
+
 export const productSchema = z.object({
   slug,
   name: z.string().min(1),
@@ -411,12 +417,13 @@ export const productSchema = z.object({
     .default({ founderPrice: false, founderRenewal: false, tiers: {} }),
   // Duitku and DOKU show their hosted page; methods there only document intent (D-017). Pakasir
   // (D-092) uses the app's own checkout: methods are Pakasir codes, QRIS shown first. Piti (D-140)
-  // shows its hosted page for the first method: "qris" or "any".
+  // shows its hosted page for the first method: "qris" or "any". Mayar (D-150) shows its hosted page
+  // with the channels switched on in its dashboard: methods ["any"].
   // showTerms (D-109): the "Bayar sekali · tanpa perpanjangan otomatis" line under the site's plans
   // and as the app's /pricing subtitle. false = neither shows (the FAQ and terms still say it).
   payments: z
     .object({
-      provider: z.enum(["duitku", "doku", "pakasir", "piti"]),
+      provider: z.enum(["duitku", "doku", "pakasir", "piti", "mayar"]),
       methods: z.array(z.string().min(1)).nonempty(),
       showTerms: z.boolean().default(true),
     })
@@ -427,6 +434,15 @@ export const productSchema = z.object({
           ctx.addIssue({
             code: "custom",
             message: `Piti methods are ${PITI_METHOD_CODES.join(", ")}; unknown: ${unknown.join(", ")}`,
+          });
+        return;
+      }
+      if (p.provider === "mayar") {
+        const unknown = p.methods.filter((m) => !(MAYAR_METHOD_CODES as readonly string[]).includes(m));
+        if (unknown.length > 0)
+          ctx.addIssue({
+            code: "custom",
+            message: `Mayar methods are ${MAYAR_METHOD_CODES.join(", ")} (channels are set in the Mayar dashboard); unknown: ${unknown.join(", ")}`,
           });
         return;
       }
@@ -829,7 +845,7 @@ export function defineProduct(config: ProductConfigInput): ProductConfig {
     );
   if (c.digitalProducts.length > 0 && c.payments.provider === "pakasir")
     throw new Error(
-      "Invalid product.config.ts:\ndigitalProducts need a hosted-page provider (duitku, doku or piti), not pakasir",
+      "Invalid product.config.ts:\ndigitalProducts need a hosted-page provider (duitku, doku, piti or mayar), not pakasir",
     );
   return { ...c, ai: c.ai ? resolveAi(c.ai, c.legal) : null };
 }

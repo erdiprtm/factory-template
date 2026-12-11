@@ -4,6 +4,16 @@ Progress log, newest entry on top.
 
 ---
 
+## 2026-12-12: Mayar as a payment provider (D-150)
+
+- `payments.provider: "mayar"` (methods `["any"]`) uses Mayar's hosted page, through a V2 single payment request.
+- Mayar signs nothing, so its webhook URL carries our own `?token=`. Access opens only after Mayar's status API says paid with our amount.
+- The webhook finds the payment by `providerRef`, and the D-128 fallback covers a missed webhook.
+- Sandbox (`api.mayar.io`) unless production sets `MAYAR_MODE` to "live".
+- Human steps: SETUP_HUMAN 3e. Built for lolostes (cpns-app).
+
+---
+
 ## 2026-12-09: Short public share links at /s/* (D-149)
 
 - `/s/*` now runs the Worker first. Core mounts the product's `apps/api/src/features/share-pages.ts` router there (empty in the template), so a product can share `https://<host>/s/<id>` with og: tags instead of a link under `/api`.

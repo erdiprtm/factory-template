@@ -57,6 +57,16 @@ PITI_WEBHOOK_SECRET=
 # PITI_MODE is a var in wrangler.jsonc ("sandbox"); only the human switches production to "live"
 # (with an lbp_live_ key). Previews always run in test mode, whatever it says.
 
+# Mayar (mayar.id), only when product.config.ts payments.provider is "mayar" (D-150). Optional locally:
+# without them the fake provider simulates payments (/api/dev/fake-pay). A "Read & Write" API key from
+# web.mayar.io/api-keys (sandbox; web.mayar.id is live money, never here). MAYAR_WEBHOOK_TOKEN is our
+# own random string (Mayar signs nothing): register https://<app-host>/api/webhooks/mayar?token=<it>
+# in Mayar, Integrasi > Webhook.
+MAYAR_API_KEY=
+MAYAR_WEBHOOK_TOKEN=
+# MAYAR_MODE is a var in wrangler.jsonc ("sandbox"); only the human switches production to "live"
+# (with a web.mayar.id key). Previews always use the sandbox API, whatever it says.
+
 # OpenPanel client secret (SETUP_HUMAN step 5). Production only: server-side events (payment
 # results from the webhook, renewal reminders from the cron). Not needed locally.
 OPENPANEL_CLIENT_SECRET=

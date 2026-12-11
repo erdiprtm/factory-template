@@ -368,6 +368,49 @@ Sumber: <https://pakasir.com/p/create-transaction>, <https://pakasir.com/p/webho
 
 Sumber: <https://docs.piti.id/id/>, <https://pay.piti.id/openapi.yaml> (dibaca 2026-12-07)
 
+### 3e. Mayar (opsional, hanya kalau produk memakai Mayar)
+
+**Mayar** (mayar.id) menampilkan halaman bayarnya sendiri. Metode bayar yang muncul di sana adalah yang kamu nyalakan di dashboard Mayar. Langkah ini **hanya** perlu kalau di `product.config.ts` tertulis `payments: { provider: "mayar", methods: ["any"] }` (D-150).
+
+Satu akun Mayar hanya punya **satu** URL webhook. Kalau akun yang sama sudah dipakai produk lain (mis. Outlearn), pilih salah satu:
+- **Akun Mayar sendiri untuk produk ini (disarankan).** Webhook produk lain tidak terganggu.
+- **Akun yang sama, tanpa webhook.** URL webhook tetap untuk produk lama. Pembayaran tetap masuk lewat pengecekan otomatis (saat pembeli kembali ke app, tombol "Saya sudah bayar", dan cron tiap 30 menit), tapi aksesnya bisa telat sampai 30 menit.
+
+1. **Sandbox dulu.** Daftar atau masuk di <https://web.mayar.io> (sandbox, uang bohongan). Nyalakan metode bayar yang mau dipakai di **Pengaturan → Metode Pembayaran**.
+2. **API key:** buka <https://web.mayar.io/api-keys>, buat key **Read & Write**, lalu salin ke password manager.
+3. **Token webhook:** Mayar tidak menandatangani webhook, jadi kita pakai token rahasia sendiri. Jalankan perintah ini. Token langsung tersalin, dan kamu tidak perlu melihatnya:
+   ```bash
+   openssl rand -hex 32 | tr -d '\n' | pbcopy
+   ```
+   Simpan juga ke password manager (tempel dari clipboard).
+4. **Simpan ke Cloudflare** (cara di langkah 2a). Selama masih sandbox, isi preview dan produksi. Salin **API key**, lalu:
+   ```bash
+   pbpaste | pnpm --filter @factory/api exec wrangler versions secret put MAYAR_API_KEY --env preview
+   ```
+   ```bash
+   pbpaste | pnpm --filter @factory/api exec wrangler versions secret put MAYAR_API_KEY --env=""
+   ```
+   Salin **token webhook**, lalu:
+   ```bash
+   pbpaste | pnpm --filter @factory/api exec wrangler versions secret put MAYAR_WEBHOOK_TOKEN --env preview
+   ```
+   ```bash
+   pbpaste | pnpm --filter @factory/api exec wrangler versions secret put MAYAR_WEBHOOK_TOKEN --env=""
+   ```
+5. **Webhook di Mayar:** menu **Integrasi → Webhook**, isi URL
+   `https://factory-template.erdiprtm.workers.dev/api/webhooks/mayar?token=TOKENMU`
+   (ganti `factory-template` dengan slug produk, dan `TOKENMU` dengan token dari langkah 3). Simpan, lalu klik **Test**. Balasan `{"ok":true}` artinya tersambung. Event tes yang tidak menyebut pembayaran memang diabaikan.
+6. **Coba bayar:** buka checkout dari app (sandbox), lalu bayar di halaman Mayar sandbox. Akses terbuka setelah Mayar bilang lunas.
+7. **Mode** tetap **sandbox** (`MAYAR_MODE` di `apps/api/wrangler.jsonc`) sampai kamu sendiri memutuskan live. Saat itu:
+   - buat API key di <https://web.mayar.id/api-keys> (akun live, perlu verifikasi bisnis);
+   - isi key itu **hanya** di produksi (`--env=""`);
+   - daftarkan webhook yang sama di dashboard live;
+   - ubah `MAYAR_MODE` produksi menjadi `"live"` lewat PR.
+
+   Key live di mode sandbox (atau di preview) ditolak Mayar, dan pembayaran tidak dibuka sama sekali.
+
+Sumber: <https://docs.mayar.id/api-reference-v2/introduction>, <https://docs.mayar.id/integration/webhook> (dibaca 2026-12-12)
+
 ---
 
 ## 4. Google OAuth — "Login dengan Google" (dikerjakan di Phase 3)
@@ -697,6 +740,7 @@ Bot bisa menjawab perintah dari chat-mu saja: `/hari_ini`, `/minggu`, `/bulan`, 
 | Duitku sandbox | Kode Merchant, API Key | 4 |
 | Pakasir (per produk) | Slug, API Key, Webhook Secret | saat `payments.provider` = `"pakasir"` |
 | Piti (per produk) | Secret key `lbp_test_…`, Webhook secret `whsec_…` | saat `payments.provider` = `"piti"` |
+| Mayar (per produk) | API key Read & Write, token webhook buatan sendiri | saat `payments.provider` = `"mayar"` |
 | Google | Client ID, Client Secret | 3 |
 | Resend | API Key | 3 |
 | OpenPanel | Client ID | 6–7 |

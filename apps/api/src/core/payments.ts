@@ -4,6 +4,7 @@ import {
   DuitkuProvider,
   FakePakasirApi,
   FakeProvider,
+  MayarProvider,
   PakasirProvider,
   type PaymentProvider,
   PitiProvider,
@@ -31,6 +32,12 @@ export type PaymentEnv = {
   PITI_WEBHOOK_SECRET?: string;
   /** "sandbox" unless the human explicitly switches production live (Operating rule 7, D-140). */
   PITI_MODE?: string;
+  /** Mayar "Read & Write" API key: web.mayar.io (sandbox) or web.mayar.id (only with MAYAR_MODE "live", D-150). */
+  MAYAR_API_KEY?: string;
+  /** Our own random token, also in the webhook URL registered at Mayar (?token=); Mayar signs nothing. */
+  MAYAR_WEBHOOK_TOKEN?: string;
+  /** "sandbox" unless the human explicitly switches production live (Operating rule 7, D-150). */
+  MAYAR_MODE?: string;
   /**
    * Tests only (APP_ENV=test, D-093): the provider the test runs on, whatever product.config.ts
    * chose, so the template's billing tests hold in a product on any provider. Ignored elsewhere.
@@ -38,7 +45,7 @@ export type PaymentEnv = {
   PAYMENTS_PROVIDER?: string;
 };
 
-const PROVIDERS = ["duitku", "doku", "pakasir", "piti"] as const;
+const PROVIDERS = ["duitku", "doku", "pakasir", "piti", "mayar"] as const;
 
 /** product.config.ts payments.provider, or the test's own choice (APP_ENV=test only, D-093). */
 export function providerFor(env: Pick<PaymentEnv, "APP_ENV" | "PAYMENTS_PROVIDER">): (typeof PROVIDERS)[number] {
@@ -82,6 +89,15 @@ export function getProvider(env: PaymentEnv): PaymentProvider {
       apiKey: env.PITI_API_KEY,
       webhookSecret: env.PITI_WEBHOOK_SECRET,
       mode: env.PITI_MODE === "live" && env.APP_ENV === "production" ? "live" : "test",
+    });
+  }
+  if (provider === "mayar" && env.MAYAR_API_KEY && env.MAYAR_WEBHOOK_TOKEN) {
+    // Sandbox and live are separate Mayar sites with separate keys: a live key on the sandbox API is
+    // refused by Mayar (401), so payments answer 503 instead of charging.
+    return new MayarProvider({
+      apiKey: env.MAYAR_API_KEY,
+      webhookToken: env.MAYAR_WEBHOOK_TOKEN,
+      mode: env.MAYAR_MODE === "live" && env.APP_ENV === "production" ? "live" : "sandbox",
     });
   }
   if (env.APP_ENV === "development" || env.APP_ENV === "test") {
