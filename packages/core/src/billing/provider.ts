@@ -1,4 +1,4 @@
-// Provider-agnostic payments (FACTORY_BLUEPRINT.md Section 6). Duitku, DOKU, Pakasir (D-092) and Piti (D-140);
+// Provider-agnostic payments (FACTORY_BLUEPRINT.md Section 6). Duitku, DOKU, Pakasir (D-092), Piti (D-140) and Mayar (D-150);
 // Xendit/Midtrans later need only a new class implementing this and a config switch.
 
 export type CheckoutInput = {
@@ -37,7 +37,10 @@ export type PaymentRef = { providerRef: string | null; amountIdr: number };
 export type WebhookResult = {
   /** Unique per provider event; webhook_events.event_key makes processing idempotent. */
   eventKey: string;
-  /** Our payment id as echoed by the provider (Duitku: merchantOrderId). */
+  /**
+   * Our payment id as echoed by the provider (Duitku: merchantOrderId). Empty when the provider
+   * never echoes it (Mayar, D-150): handleWebhook then finds the payment by `providerRef`.
+   */
   paymentId: string;
   providerRef: string | null;
   status: "paid" | "failed" | "expired" | "pending";

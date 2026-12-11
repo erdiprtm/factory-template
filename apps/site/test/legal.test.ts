@@ -77,6 +77,11 @@ describe("legal payment processor", () => {
     expect(paymentProcessorName(withProvider("duitku", ["QRIS"]))).toBe("Duitku");
     expect(paymentProcessorName(withProvider("doku", ["QRIS"]))).toBe("DOKU");
     expect(paymentProcessorName(withProvider("piti", ["qris"]))).toBe("Piti");
+    expect(paymentProcessorName(withProvider("mayar", ["any"]))).toBe("Mayar");
+  });
+
+  it("Mayar takes any (its channels are set in the Mayar dashboard)", () => {
+    expect(() => withProvider("mayar", ["qris"])).toThrow(/Mayar methods are any/);
   });
 
   it("Piti takes qris or any", () => {
@@ -89,7 +94,7 @@ describe("legal payment processor", () => {
     const terms = readFileSync(new URL("../src/content/legal/syarat.md", import.meta.url), "utf8");
     expect(privacy).toMatch(/^\{\{paymentProcessor\}\}$/m);
     expect(terms).toContain("{{paymentProcessorName}}");
-    for (const md of [privacy, terms]) expect(md).not.toMatch(/Duitku|DOKU|Pakasir|Piti/);
+    for (const md of [privacy, terms]) expect(md).not.toMatch(/Duitku|DOKU|Pakasir|Piti|Mayar/);
   });
 
   it("Pakasir needs its own method codes", () => {

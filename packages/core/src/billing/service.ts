@@ -224,7 +224,16 @@ export async function handleWebhook(
   const finish = async (status: string) =>
     db.update(webhookEvents).set({ status, processedAt: new Date() }).where(eq(webhookEvents.id, eventRow.id));
 
-  const payment = await db.select().from(payments).where(eq(payments.id, event.paymentId)).get();
+  // Mayar (D-150) never echoes our id: its payment request id is our providerRef (unique per provider).
+  const payment = event.paymentId
+    ? await db.select().from(payments).where(eq(payments.id, event.paymentId)).get()
+    : event.providerRef
+      ? await db
+          .select()
+          .from(payments)
+          .where(and(eq(payments.provider, provider.name), eq(payments.providerRef, event.providerRef)))
+          .get()
+      : undefined;
   if (!payment || payment.provider !== provider.name) {
     await finish("unknown_payment");
     return { kind: "ignored", reason: "unknown payment" };
