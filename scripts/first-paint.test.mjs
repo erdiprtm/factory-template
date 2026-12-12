@@ -40,7 +40,7 @@ describe("first paint (D-156)", () => {
     expect(html).not.toContain("<p>");
   });
 
-  it("the heading's bundled font is preloaded and blocks, so it paints once at its real size", () => {
+  it("the heading's bundled font is inlined and blocks, so it paints in the first frame at its real size", () => {
     const fonts = {
       brand: {
         tokens: {
@@ -58,18 +58,18 @@ describe("first paint (D-156)", () => {
     expect(facesFor(used, css, fonts)).toEqual([{ key: "Heading_800", file: "Heading-XB.ttf" }]);
     expect(facesFor({ title: "x" }, css, fonts)).toEqual([]);
 
-    const face = {
-      key: "Heading_800",
-      urls: ["/_expo/static/fonts/Heading-XB.abc.woff2", "/assets/Heading-XB.def.ttf"],
-    };
+    // Inlined, never a URL: a URL raced the bundle, and when React won the static heading was never
+    // painted (D-157). Nothing in the head waits for it.
+    const face = { key: "Heading_800", ext: "woff2", bytes: Buffer.from("wOF2 bytes") };
     const html = firstPaintHtml(indexHtml, entry, messages, product, [face]);
     expect(html).toContain(
-      '<link rel="preload" href="/_expo/static/fonts/Heading-XB.abc.woff2" as="font" type="font/woff2" crossorigin></head>',
+      `@font-face{font-family:"Heading_800";src:url(data:font/woff2;base64,${Buffer.from("wOF2 bytes").toString("base64")}) format("woff2");font-display:block}`,
     );
-    expect(html).toContain(
-      '@font-face{font-family:"Heading_800";src:url(/_expo/static/fonts/Heading-XB.abc.woff2) format("woff2"),' +
-        'url(/assets/Heading-XB.def.ttf) format("truetype");font-display:block}',
-    );
+    expect(html).not.toContain('rel="preload" href="/_expo/static/fonts');
+    expect(html.split("</head>")[0]).toBe(indexHtml.split("</head>")[0]);
+    const ttf = firstPaintHtml(indexHtml, entry, messages, product, [{ ...face, ext: "ttf" }]);
+    expect(ttf).toContain("url(data:font/ttf;base64,");
+    expect(ttf).toContain('format("truetype")');
     // Like react-native-web's <Text>: a line's trailing space counts, as in the real heading.
     expect(html).toContain("white-space:pre-wrap");
     expect(firstPaintHtml(indexHtml, entry, messages, product)).not.toContain("@font-face");

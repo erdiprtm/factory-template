@@ -12,12 +12,12 @@
 //
 // Usage: node scripts/first-paint.mjs [distDir]   (default apps/app/dist)
 
-import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { escapeHtml } from "./gen-theme.mjs";
 
+const APP_FONTS = fileURLToPath(new URL("../apps/app/assets/fonts/", import.meta.url));
 const SITE_FONTS = fileURLToPath(new URL("../apps/site/public/fonts/", import.meta.url));
 const ROOT_SPLASH = /<div id="root"><div id="splash"[^>]*>[\s\S]*?<\/div><\/div>/g;
 const PATH = /^\/[a-z0-9-]+(\/[a-z0-9-]+)*$/;
@@ -93,23 +93,24 @@ export function renderFirstPaint(entry, messages, product, faces = []) {
 }
 
 /**
- * The first paint's own faces, preloaded, with font-display: block. The heading then paints once, in
- * its real font, at the size the real heading will have. A fallback-font paint first would measure
- * smaller, and Chrome would take the real heading as a new, larger LCP when React renders it.
- * `urls`: served paths, the .woff2 first when the product ships one (D-155).
+ * The first paint's own faces, inlined as data: URIs (CSP font-src allows data:), font-display: block.
+ * The heading then paints in the first frame, in its real font, at the size the real one will have.
+ * Two ways it went wrong before (D-157):
+ * - a fallback-font paint measures smaller, so Chrome took React's heading as a new, larger LCP;
+ * - a preloaded URL raced the bundle: when React replaced #root before the font arrived, the static
+ *   heading was never painted at all, and React's heading became the LCP (~4.3 s on half the runs).
+ * `bytes`: the product's .woff2 when it ships one (D-155), else the bundled .ttf/.otf.
  */
+const FORMAT = { woff2: "woff2", ttf: "truetype", otf: "opentype" };
 const fontFace = (f) =>
-  `@font-face{font-family:"${f.key}";src:${f.urls.map((u) => `url(${u}) format("${u.endsWith(".woff2") ? "woff2" : u.endsWith(".otf") ? "opentype" : "truetype"}")`).join(",")};font-display:block}`;
-const preload = (f) =>
-  `<link rel="preload" href="${f.urls[0]}" as="font" type="font/${f.urls[0].split(".").pop()}" crossorigin>`;
+  `@font-face{font-family:"${f.key}";src:url(data:font/${f.ext};base64,${f.bytes.toString("base64")}) format("${FORMAT[f.ext]}");font-display:block}`;
 
 /** index.html with the route's first paint in place of the splash. */
 export function firstPaintHtml(indexHtml, entry, messages, product, faces = []) {
   const found = indexHtml.match(ROOT_SPLASH) ?? [];
   if (found.length !== 1) throw new Error("index.html has no single D-146 splash in #root (run: pnpm theme)");
   const { style, root } = renderFirstPaint(entry, messages, product, faces);
-  const html = faces.length ? indexHtml.replace("</head>", () => `${faces.map(preload).join("")}</head>`) : indexHtml;
-  return html.replace(ROOT_SPLASH, () => `${style}\n    ${root}`);
+  return indexHtml.replace(ROOT_SPLASH, () => `${style}\n    ${root}`);
 }
 
 /** Every route's file: { "cek-level.html": html }. Refuses a path that is a file already. */
@@ -132,31 +133,14 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const indexHtml = readFileSync(join(dist, "index.html"), "utf8");
   const cssHref = indexHtml.match(/<link rel="stylesheet" href="\/([^"]+\.css)"/)?.[1];
   const css = cssHref ? readFileSync(join(dist, cssHref), "utf8") : "";
-  // Exported font files: assets/**/<name>.<hash>.<ext>, as expo export names them.
-  const exported = [];
-  const walk = (dir) => {
-    for (const d of existsSync(dir) ? readdirSync(dir, { withFileTypes: true }) : [])
-      d.isDirectory() ? walk(join(dir, d.name)) : exported.push(join(dir, d.name));
-  };
-  walk(join(dist, "assets"));
-  const served = (abs) => `/${abs.slice(dist.length).replace(/^\/+/, "")}`;
   const faces = (entry) =>
     facesFor(entry, css, product).flatMap(({ key, file }) => {
-      const [name, ext] = [file.replace(/\.[^.]+$/, ""), file.split(".").pop()];
-      const ttf = exported.find((f) => new RegExp(`^${name}\\.[0-9a-f]{32}\\.${ext}$`).test(basename(f)));
-      if (!ttf) return [];
-      // The site's .woff2 (D-155), copied into the app's hashed files: a third of the bytes, cached
-      // as immutable like the bundle (D-138), and served by the app even where /fonts is the site's.
+      const name = file.replace(/\.[^.]+$/, "");
+      // The site's .woff2 (D-155): a third of the bytes of the .ttf the app bundles.
       const woff2 = join(SITE_FONTS, `${name}.woff2`);
-      const urls = [served(ttf)];
-      if (existsSync(woff2)) {
-        const bytes = readFileSync(woff2);
-        const out = join(dist, "_expo/static/fonts", `${name}.${createHash("md5").update(bytes).digest("hex")}.woff2`);
-        mkdirSync(dirname(out), { recursive: true });
-        writeFileSync(out, bytes);
-        urls.unshift(served(out));
-      }
-      return [{ key, urls }];
+      const src = existsSync(woff2) ? woff2 : join(APP_FONTS, file);
+      if (!existsSync(src)) return [];
+      return [{ key, ext: src.split(".").pop(), bytes: readFileSync(src) }];
     });
   const files = buildFirstPaints({
     indexHtml,
