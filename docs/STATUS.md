@@ -6,7 +6,7 @@ Progress log, newest entry on top.
 
 ## 2026-12-12: Mayar as a payment provider (D-150)
 
-- `payments.provider: "mayar"` (methods `["any"]`) uses Mayar's hosted page, through a V2 single payment request.
+- `payments.provider: "mayar"` (methods name the channels switched on in the Mayar dashboard, e.g. `["QRIS"]`, for the site copy only) uses Mayar's hosted page, through a V2 single payment request.
 - Mayar signs nothing, so its webhook URL carries our own `?token=`. Access opens only after Mayar's status API says paid with our amount.
 - The webhook finds the payment by `providerRef`, and the D-128 fallback covers a missed webhook.
 - Sandbox (`api.mayar.io`) unless production sets `MAYAR_MODE` to "live".

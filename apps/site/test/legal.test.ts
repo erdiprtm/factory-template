@@ -77,11 +77,12 @@ describe("legal payment processor", () => {
     expect(paymentProcessorName(withProvider("duitku", ["QRIS"]))).toBe("Duitku");
     expect(paymentProcessorName(withProvider("doku", ["QRIS"]))).toBe("DOKU");
     expect(paymentProcessorName(withProvider("piti", ["qris"]))).toBe("Piti");
-    expect(paymentProcessorName(withProvider("mayar", ["any"]))).toBe("Mayar");
+    expect(paymentProcessorName(withProvider("mayar", ["QRIS"]))).toBe("Mayar");
   });
 
-  it("Mayar takes any (its channels are set in the Mayar dashboard)", () => {
-    expect(() => withProvider("mayar", ["qris"])).toThrow(/Mayar methods are any/);
+  it("Mayar names the channels switched on in its dashboard, shown as on Duitku and DOKU", () => {
+    expect(withProvider("mayar", ["QRIS", "DANA"]).methods).toEqual(["QRIS", "DANA"]);
+    expect(() => withProvider("mayar", ["any"])).toThrow(/Mayar methods are QRIS, VIRTUAL_ACCOUNT/);
   });
 
   it("Piti takes qris or any", () => {

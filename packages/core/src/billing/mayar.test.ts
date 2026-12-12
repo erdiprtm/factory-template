@@ -9,7 +9,7 @@ const input = {
   amountIdr: 49_000,
   planId: "3m",
   customer: { name: "Budi Santoso", email: "budi@example.com" },
-  methods: ["any"],
+  methods: ["QRIS"],
   successUrl: `https://app.example/billing/return?paymentId=${PAYMENT_ID}`,
   failureUrl: `https://app.example/billing/return?paymentId=${PAYMENT_ID}`,
   callbackUrl: "https://app.example/api/webhooks/mayar",
