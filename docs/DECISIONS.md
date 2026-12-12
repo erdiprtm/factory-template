@@ -3010,5 +3010,6 @@ Myna Fit's `pnpm verify` failed twice for reasons that weren't bugs, on a laptop
 - **Words.** App and site show "<label> · berlaku sampai 31 Januari" (`pricing.founderUntil`, `offerEndDate` in `@factory/core/pricing`: the day in WIB, month names from a table, no Intl, so native and site match), plus "· N slot tersisa" when there is a limit.
 - **Static site.** A build after the end leaves the offer out. Pages built before carry `data-offer-until` / `data-offer-after` and a small script swaps to the normal price once the visitor's clock passes it; the server charges the normal price from that moment whatever the page shows.
 - **Plan note.** `plan.note` (≤ 40 characters) is a short line under the plan name on /pricing and /harga, e.g. "aktif 4 bulan" for a plan named "Sampai SKD", so a label that doesn't say the length stays honest. Core plan cards show it; a planCard slot gets it as `plan.note`.
+- **E2E.** `e2e/tests/plans.ts` gives `firstPlan`/`lastPlan` with `priceIdr` = what checkout charges today (the offer price while it runs), so the purchase specs hold in a product repo with an offer switched on.
 - **Savings round down.** `savingVs` floors the percent, so a saving is never shown bigger than it is (Rp57.000 of Rp156.000 is 36.5%: "36%").
 
