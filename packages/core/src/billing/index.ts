@@ -66,6 +66,7 @@ export {
   confirmPayment,
   currentPrice,
   expirePendingPayments,
+  founderEnded,
   founderSlotsLeft,
   grantMonths,
   handleWebhook,

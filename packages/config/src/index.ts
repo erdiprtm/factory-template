@@ -24,10 +24,31 @@ const planSchema = z
     /** Free months on top of `months` (D-116): access lasts months + bonusMonths. */
     bonusMonths: z.int().min(0).max(24).default(0),
     /**
-     * A lower price for the first `limit` buyers of this plan (D-116), charged only while
-     * pricing.founderPrice is true and fewer than `limit` payments were paid at this price.
+     * A lower price for this plan (D-116), charged only while pricing.founderPrice is true and
+     * (D-152) fewer than `limit` buyers paid it and/or it is before `endsAt`. `endsAt`: an ISO time
+     * with its offset, e.g. "2027-01-31T23:59:59+07:00" (WIB); the server compares it, so the
+     * normal price returns on its own, with no deploy. `label`: the offer's name, e.g. "Diskon
+     * Tahun Baru" (default "Harga founder"). The struck-through normal price is the real price
+     * after the offer ends.
      */
-    founder: z.object({ priceIdr: z.int().positive(), limit: z.int().min(1).max(100000) }).optional(),
+    founder: z
+      .object({
+        priceIdr: z.int().positive(),
+        limit: z.int().min(1).max(100000).optional(),
+        endsAt: z
+          .string()
+          .regex(
+            /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?[+-]\d{2}:\d{2}$/,
+            'an ISO time with offset, e.g. "2027-01-31T23:59:59+07:00"',
+          )
+          .refine((s) => !Number.isNaN(Date.parse(s)), "not a real date")
+          .optional(),
+        label: z.string().min(1).max(40).optional(),
+      })
+      .refine((f) => f.limit !== undefined || f.endsAt !== undefined, {
+        message: "founder needs a limit, an endsAt, or both",
+      })
+      .optional(),
   })
   .refine((p) => !p.founder || p.founder.priceIdr < p.priceIdr, {
     message: "founder.priceIdr must be lower than priceIdr",

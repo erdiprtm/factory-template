@@ -120,6 +120,49 @@ describe("founder price (D-116)", () => {
   });
 });
 
+describe("time-limited founder price (D-152)", () => {
+  it("the offer price until endsAt, then the normal price; no buyer limit = no slots", async () => {
+    const plan: Plan = {
+      id: `t-${tag}`,
+      label: "Sampai SKD",
+      months: 4,
+      priceIdr: 99000,
+      founder: { priceIdr: 69000, endsAt: "2027-01-31T23:59:59+07:00", label: "Diskon Tahun Baru" },
+    };
+    const before = new Date("2027-01-31T16:59:00Z"); // 23:59 WIB
+    const after = new Date("2027-01-31T17:00:00Z"); // 00:00 WIB, 1 Feb
+    expect(await currentPrice(db, plan, true, undefined, before)).toEqual({
+      priceIdr: 69000,
+      founder: { left: null, kept: false },
+    });
+    expect(await currentPrice(db, plan, true, undefined, after)).toEqual({ priceIdr: 99000, founder: null });
+    expect(await currentPrice(db, plan, false, undefined, before)).toEqual({ priceIdr: 99000, founder: null });
+    const { amountIdr } = await startCheckout(db, provider, {
+      user: newUser(),
+      plan,
+      methods: ["QRIS"],
+      origin: "https://app.example",
+      founderPrice: true,
+      now: after,
+    });
+    expect(amountIdr).toBe(99000);
+  });
+
+  it("with a limit too: whichever runs out first", async () => {
+    const plan: Plan = {
+      id: `tl-${tag}`,
+      label: "1 bulan",
+      months: 1,
+      priceIdr: 39000,
+      founder: { priceIdr: 29000, limit: 1, endsAt: "2027-01-31T23:59:59+07:00" },
+    };
+    const before = new Date("2027-01-01T00:00:00Z");
+    expect((await currentPrice(db, plan, true, undefined, before)).founder).toEqual({ left: 1, kept: false });
+    await buy(plan, true);
+    expect(await currentPrice(db, plan, true, undefined, before)).toEqual({ priceIdr: 39000, founder: null });
+  });
+});
+
 describe("founder renewal (D-141)", () => {
   const plan = (): Plan => ({
     id: `r-${tag}`,

@@ -3,6 +3,7 @@ import {
   comparedPlan,
   highlightedPlan,
   methodChips,
+  offerEndDate,
   pakasirMethodsFor,
   perWeekIdr,
   planGroups,
@@ -24,7 +25,10 @@ import { showsWebPrices } from "./web-prices";
 // Pakasir has no hosted page in the template: the app shows the method choice and the QR / VA.
 const ownCheckout = product.payments.provider === "pakasir";
 
-type LivePrice = { priceIdr: number; founder: { priceIdr: number; left: number; kept: boolean } | null };
+type LivePrice = {
+  priceIdr: number;
+  founder: { priceIdr: number; left: number | null; kept: boolean; endsAt: string | null; label: string | null } | null;
+};
 
 /**
  * Each plan's price right now (D-116). Only with pricing.founderPrice or founderRenewal (D-141) on:
@@ -57,7 +61,7 @@ function useLivePrices(): Record<string, LivePrice> {
  * and the real payment methods. Web only: native builds never show prices (Section 6b).
  */
 export function PlanCards() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   // Pakasir (D-092): the buyer picks the method here, then pays on our own /billing/pay screen.
@@ -132,10 +136,18 @@ export function PlanCards() {
             const saving = base ? savingVs(plan, base) : null;
             const founder = live[plan.id]?.founder ?? null;
             const bonus = bonusLine(plan.bonusMonths, { bonus: t("pricing.bonus"), months: t("pricing.months") });
+            // D-152: "Diskon Tahun Baru · berlaku sampai 31 Januari" for a time-limited offer,
+            // "Harga founder · 37 slot tersisa" for a buyer-limited one (both when it has both).
             const founderLabel = founder
               ? founder.kept
                 ? t("pricing.founderKept")
-                : `${t("pricing.founder")} · ${founder.left} ${t("pricing.founderLeft")}`
+                : [
+                    founder.label ?? t("pricing.founder"),
+                    founder.endsAt ? `${t("pricing.founderUntil")} ${offerEndDate(founder.endsAt, locale)}` : null,
+                    founder.left !== null ? `${founder.left} ${t("pricing.founderLeft")}` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")
               : null;
             const normalPrice = founder ? formatIdr(product.plans.find((p) => p.id === plan.id)?.priceIdr ?? 0) : null;
             if (PlanSlot) {

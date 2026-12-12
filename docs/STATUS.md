@@ -4,6 +4,14 @@ Progress log, newest entry on top.
 
 ---
 
+## 2026-12-12: Time-limited founder price (D-152)
+
+- `founder.endsAt` (ISO with offset) and `founder.label`: an offer like "Diskon Tahun Baru · berlaku sampai 31 Januari" ends on its own, decided on the server; `limit` is now optional (one of the two is required).
+- The site swaps to the normal price past the end without a rebuild; the app shows the label and date from `GET /api/pricing`.
+- `savingVs` rounds the percent down. Built for lolostes (cpns-app).
+
+---
+
 ## 2026-12-12: A product's own link-preview card; smaller OG images (D-151)
 
 - `apps/site/src/features/og.ts` (`export const ogCard: OgCard`) lets a product draw its 1200×630 card: mascot, photos, hero style, and per-article cards from `kind: "seo"`. Without it, the default card stays.

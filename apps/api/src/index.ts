@@ -475,7 +475,13 @@ const routes = app
           priceIdr: now.priceIdr,
           founder:
             now.founder && plan.founder
-              ? { priceIdr: plan.founder.priceIdr, left: now.founder.left, kept: now.founder.kept }
+              ? {
+                  priceIdr: plan.founder.priceIdr,
+                  left: now.founder.left,
+                  kept: now.founder.kept,
+                  endsAt: plan.founder.endsAt ?? null,
+                  label: plan.founder.label ?? null,
+                }
               : null,
         };
       }),

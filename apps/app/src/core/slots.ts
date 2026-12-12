@@ -104,7 +104,7 @@ export type PlanCardSlotProps = {
   price: string;
   /** "+ bonus 2 bulan" when the plan has bonusMonths (D-116), else null. */
   bonus?: string | null;
-  /** "Harga founder · 37 slot tersisa" while the founder price lasts (D-116), else null. */
+  /** "Harga founder · 37 slot tersisa" or "Diskon Tahun Baru · berlaku sampai 31 Januari" while it lasts (D-116, D-152), else null. */
   founder?: string | null;
   /** The normal price, to strike through, while the founder price lasts (D-116), else null. */
   normalPrice?: string | null;
