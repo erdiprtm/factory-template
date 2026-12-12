@@ -4,6 +4,8 @@ Progress log, newest entry on top.
 
 ---
 
+## 2026-12-12: Site serves .woff2 fonts when the product ships them (D-155)
+- `pnpm theme` puts `<name>.woff2` from `apps/site/public/fonts` before the .ttf/.otf in the site's `@font-face`. Native keeps .ttf/.otf.
 ## 2026-12-12: Buy a plan before signing in (D-154)
 - `payments.guestPlans`: pay a plan with just an email; the browser that paid comes back signed in (HttpOnly checkout cookie, never the link alone); the period belongs to the email on every device. An email that already has an account signs in as usual.
 
