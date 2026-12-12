@@ -4,6 +4,9 @@ Progress log, newest entry on top.
 
 ---
 
+## 2026-12-13: The first paint's font is inlined (D-157)
+- A preloaded font raced the bundle: on about half of the runs React replaced the static heading before it ever painted, and LCP went back to ~4.3 s. The heading's face is now a `data:` URI in that page, so the heading always paints in the first frame.
+
 ## 2026-12-12: A route's own first paint (D-156)
 - `apps/app/src/features/first-paint.ts` lists public routes (e.g. a product's `funnel.anonymousEntry`); `pnpm build` writes `dist/<path>.html` with the screen's real heading and line inside `#root`, its heading font preloaded. lolostes `/cek-level` locally: Lighthouse mobile 86 → 99–100 (LCP 4.0 → 1.3 s).
 

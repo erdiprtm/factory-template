@@ -21,7 +21,7 @@ export type FirstPaint = {
    * look like the screen: `screen` the column inside the page (default: like core's <Screen>),
    * `block` the box around the heading, `title`, `body`. Without them: the heading and line on the
    * brand background in the system font. A bundled font the title or line uses (font-heading-800)
-   * is preloaded for this page, so the heading paints once at the size the real one will have.
+   * is inlined into this page (D-157), so the heading paints once at the size the real one will have.
    */
   className?: { screen?: string; block?: string; title?: string; body?: string };
 };
