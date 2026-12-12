@@ -4,6 +4,9 @@ Progress log, newest entry on top.
 
 ---
 
+## 2026-12-12: A route's own first paint (D-156)
+- `apps/app/src/features/first-paint.ts` lists public routes (e.g. a product's `funnel.anonymousEntry`); `pnpm build` writes `dist/<path>.html` with the screen's real heading and line inside `#root`, its heading font preloaded. lolostes `/cek-level` locally: Lighthouse mobile 86 → 99–100 (LCP 4.0 → 1.3 s).
+
 ## 2026-12-12: Site serves .woff2 fonts when the product ships them (D-155)
 - `pnpm theme` puts `<name>.woff2` from `apps/site/public/fonts` before the .ttf/.otf in the site's `@font-face`. Native keeps .ttf/.otf.
 ## 2026-12-12: Buy a plan before signing in (D-154)
