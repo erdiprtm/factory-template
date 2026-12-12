@@ -41,7 +41,7 @@ const checkout = () =>
   startCheckout(db, provider, {
     user,
     plan: plans[0] as (typeof plans)[number],
-    methods: ["any"],
+    methods: ["QRIS"],
     origin: "https://app.example",
   });
 const grants = async (paymentId: string) =>

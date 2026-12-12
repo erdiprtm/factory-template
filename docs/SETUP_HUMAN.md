@@ -370,7 +370,7 @@ Sumber: <https://docs.piti.id/id/>, <https://pay.piti.id/openapi.yaml> (dibaca 2
 
 ### 3e. Mayar (opsional, hanya kalau produk memakai Mayar)
 
-**Mayar** (mayar.id) menampilkan halaman bayarnya sendiri. Metode bayar yang muncul di sana adalah yang kamu nyalakan di dashboard Mayar. Langkah ini **hanya** perlu kalau di `product.config.ts` tertulis `payments: { provider: "mayar", methods: ["any"] }` (D-150).
+**Mayar** (mayar.id) menampilkan halaman bayarnya sendiri. Metode bayar yang muncul di sana adalah yang kamu nyalakan di dashboard Mayar. Langkah ini **hanya** perlu kalau di `product.config.ts` tertulis `payments: { provider: "mayar", methods: [...] }` (D-150). `methods` hanya untuk tulisan "Bayar dengan …" di situs dan halaman harga: isi persis metode yang kamu nyalakan di dashboard Mayar (`QRIS`, `VIRTUAL_ACCOUNT`, `DANA`, `SHOPEEPAY`, `OVO`, `GOPAY`, `LINKAJA`).
 
 Satu akun Mayar hanya punya **satu** URL webhook. Kalau akun yang sama sudah dipakai produk lain (mis. Outlearn), pilih salah satu:
 - **Akun Mayar sendiri untuk produk ini (disarankan).** Webhook produk lain tidak terganggu.

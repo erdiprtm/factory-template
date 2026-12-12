@@ -30,10 +30,11 @@ export const MAYAR_STATUS_FALLBACK_MS = 30_000;
 
 /**
  * Mayar's hosted page shows the channels switched on in the Mayar dashboard (Pengaturan → Metode
- * Pembayaran); the API's paymentMethod changes only the code it returns, not the page. So the one
- * method is "any".
+ * Pembayaran); the API's paymentMethod changes only the code it returns, not the page. So, as for
+ * Duitku and DOKU (D-017), payments.methods only names what the site and /pricing show ("Bayar
+ * dengan QRIS"), and must match what the human switched on there. Never sent to Mayar.
  */
-export const MAYAR_METHOD_CODES = ["any"] as const;
+export const MAYAR_METHOD_CODES = ["QRIS", "VIRTUAL_ACCOUNT", "DANA", "SHOPEEPAY", "OVO", "GOPAY", "LINKAJA"] as const;
 
 /** The webhook token is ours (Mayar has none): long enough that guessing it is hopeless. */
 export const MAYAR_MIN_TOKEN_LENGTH = 32;
