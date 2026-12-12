@@ -4,11 +4,6 @@ import { appUrl, formatIdr, product } from "../lib/site";
 // Plans come straight from product.config.ts: changing prices needs no code edits. Same framing
 // as the app's paywall (D-037): per week, and the highlighted plan's saving.
 const best = highlightedPlan(product.plans);
-const saving = (plan: (typeof product.plans)[number]) => {
-  const base = plan.id === best?.id ? comparedPlan(product.plans, plan) : undefined;
-  const s = base ? savingVs(plan, base) : null;
-  return s && base ? `Hemat ${formatIdr(s.idr)} (${s.percent}%) dibanding ${base.label}` : null;
-};
 // D-116: tiers as headed groups (flat plans: one group, no heading), "+ bonus N bulan", and the
 // founder price while pricing.founderPrice is on. The site is static, so it names the limit ("untuk
 // N pembeli pertama"); the app's /pricing shows the slots left and checkout charges what the server
@@ -32,6 +27,19 @@ const founderBanner = (plan: SitePlan) => {
   ]
     .filter(Boolean)
     .join(f.label ? " · " : " ");
+};
+// The saving is worked out from the prices charged now (D-153): during an offer both plans at their
+// offer price, as the app's /pricing does; after an offer's end the script swaps in the normal one.
+const priceNow = (plan: SitePlan, offer: boolean) => ({ ...plan, priceIdr: (offer && founder(plan)?.priceIdr) || plan.priceIdr });
+const saving = (plan: SitePlan, offer = true) => {
+  const base = plan.id === best?.id ? comparedPlan(product.plans, plan) : undefined;
+  const s = base ? savingVs(priceNow(plan, offer), priceNow(base, offer)) : null;
+  return s && base ? `Hemat ${formatIdr(s.idr)} (${s.percent}%) dibanding ${base.label}` : null;
+};
+// When an offer with an end time touches the saving, its normal-price line is rendered hidden too.
+const savingEnds = (plan: SitePlan) => {
+  const base = plan.id === best?.id ? comparedPlan(product.plans, plan) : undefined;
+  return founder(plan)?.endsAt ?? (base && founder(base)?.endsAt) ?? undefined;
 };
 const bonus = (plan: (typeof product.plans)[number]) => bonusLine(plan.bonusMonths, { bonus: "+ bonus", months: "bulan" });
 ---
@@ -58,7 +66,16 @@ const bonus = (plan: (typeof product.plans)[number]) => bonusLine(plan.bonusMont
                 {founderBanner(plan)}
               </p>
             )}
-            {saving(plan) && <p class="text-sm font-semibold text-link">{saving(plan)}</p>}
+            {saving(plan) && (
+              <p class="text-sm font-semibold text-link" data-testid="plan-saving" data-offer-until={savingEnds(plan)}>
+                {saving(plan)}
+              </p>
+            )}
+            {savingEnds(plan) && saving(plan, false) && (
+              <p class="text-sm font-semibold text-link" data-offer-after={savingEnds(plan)} hidden>
+                {saving(plan, false)}
+              </p>
+            )}
             {group.label ? <h4 class="text-lg font-semibold">{plan.label}</h4> : <h3 class="text-lg font-semibold">{plan.label}</h3>}
             {plan.note && <p class="-mt-3 text-sm text-muted-foreground" data-testid="plan-note">{plan.note}</p>}
             {founder(plan) ? (
