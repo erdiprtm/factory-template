@@ -85,17 +85,24 @@
     },
     {
       "slug": "cpns-app",
-      "name": "cpns-app",
+      "name": "lolostes",
       "repo": "erdiprtm/cpns-app",
-      "status": "building",
+      "status": "live",
       "spec": "specs/cpns-app.md",
-      "launchDate": null,
-      "reviewDate": null,
-      "metricTargets": {},
-      "killCriteria": "** fewer than 75 paying users, or a net loss (ads + costs) above Rp10.000.000. Then stop the ads and decide with Erdi whether to pivot to psikotes kerja or stop. (Erdi asked for a lenient criterion on 2026-12-07.)",
+      "launchDate": "2026-12-12",
+      "reviewDate": "2027-01-11",
+      "metricTargets": {
+        "$source": "specs/cpns-app.md, Launch & distribution",
+        "cekToSignupMin": 0.1,
+        "cekToPaidMin": 0.025,
+        "threeMonthShareMin": 0.4,
+        "prospectingCostPerPayerIdrMax": 55000,
+        "killReviewDate": "2027-02-19"
+      },
+      "killCriteria": "Fewer than 75 paying users, or a net loss (ads + costs) above Rp10.000.000. Then stop the ads and decide with Erdi whether to pivot to psikotes kerja or stop. (Erdi asked for a lenient criterion on 2026-12-07.)",
       "urls": {
-        "app": "https://cpns-app.erdiprtm.workers.dev",
-        "site": "https://cpns-app-site.erdiprtm.workers.dev"
+        "app": "https://lolostes.app",
+        "site": "https://lolostes.app"
       }
     }
   ]

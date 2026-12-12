@@ -1,4 +1,6 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { defineProduct } from "../packages/config/src/index.ts";
 import product from "../product.config.ts";
@@ -23,6 +25,7 @@ import {
   renderManifest,
   renderTheme,
   renderTokens,
+  siteWoff2,
   sizeVars,
 } from "./gen-theme.mjs";
 import { encodePng, pngSize } from "./png.mjs";
@@ -142,6 +145,24 @@ describe("gen-theme", () => {
     // The site keeps one family with a face per weight.
     expect(renderFontFaces(tokens).match(/font-family: "Plus Jakarta Sans";/g)).toHaveLength(5);
     expect(renderFontFaces(tokens)).toContain("font-weight: 800;");
+  });
+
+  it("serves a shipped .woff2 first and keeps the .ttf as fallback (D-155)", () => {
+    const tokens = {
+      fontFamily: { sans: "Inter" },
+      fonts: [
+        { family: "Inter", file: "Inter-Regular.ttf", weight: 400 },
+        { family: "Inter", file: "Inter-Bold.ttf", weight: 700 },
+      ],
+    };
+    const faces = renderFontFaces(tokens, new Set(["Inter-Bold.woff2"]));
+    expect(faces).toContain(
+      'src: url("/fonts/Inter-Bold.woff2") format("woff2"), url("/fonts/Inter-Bold.ttf") format("truetype");',
+    );
+    expect(faces).toContain('src: url("/fonts/Inter-Regular.ttf") format("truetype");');
+    const dir = mkdtempSync(join(tmpdir(), "fonts-"));
+    writeFileSync(join(dir, "Inter-Bold.woff2"), "");
+    expect([...siteWoff2(tokens.fonts, `${dir}/`)]).toEqual(["Inter-Bold.woff2"]);
   });
 });
 

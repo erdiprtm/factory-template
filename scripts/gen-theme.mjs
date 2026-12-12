@@ -116,13 +116,26 @@ export function renderTheme(tokens, darkMode = true) {
 const formatOf = (file) =>
   ({ ttf: "truetype", otf: "opentype", woff: "woff", woff2: "woff2" })[file.split(".").pop()] ?? "truetype";
 
-/** The site self-hosts the bundled fonts (apps/site/public/fonts): no request to Google (D-052). */
-export function renderFontFaces(tokens) {
+const SITE_FONTS = fileURLToPath(new URL("../apps/site/public/fonts/", import.meta.url));
+const woff2Of = (file) => file.replace(/\.(ttf|otf)$/, ".woff2");
+/** The .woff2 files a product ships next to its fonts in apps/site/public/fonts (D-155). */
+export function siteWoff2(fonts, dir = SITE_FONTS) {
+  return new Set(fonts.map((f) => woff2Of(f.file)).filter((w) => existsSync(dir + w)));
+}
+
+/**
+ * The site self-hosts the bundled fonts (apps/site/public/fonts): no request to Google (D-052).
+ * A same-named .woff2 there is served first, the .ttf/.otf stays as the fallback (D-155): the app
+ * on native needs .ttf/.otf, the site loads a third of the bytes.
+ */
+export function renderFontFaces(tokens, woff2 = new Set()) {
   const fonts = tokens.fonts ?? [];
   if (fonts.length === 0) return "";
+  const src = (f) =>
+    `${woff2.has(woff2Of(f.file)) ? `url("/fonts/${woff2Of(f.file)}") format("woff2"), ` : ""}url("/fonts/${f.file}") format("${formatOf(f.file)}")`;
   const faces = fonts.map(
     (f) =>
-      `@font-face {\n  font-family: "${f.family}";\n  src: url("/fonts/${f.file}") format("${formatOf(f.file)}");\n  font-weight: ${f.weight ?? 400};\n  font-style: normal;\n  font-display: swap;\n}`,
+      `@font-face {\n  font-family: "${f.family}";\n  src: ${src(f)};\n  font-weight: ${f.weight ?? 400};\n  font-style: normal;\n  font-display: swap;\n}`,
   );
   const heading = tokens.fontFamily.heading ?? tokens.fontFamily.sans;
   return [
@@ -515,7 +528,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const { default: product } = await import("../product.config.ts");
   const files = {
     [OUTPUTS.app]: renderTheme(product.brand.tokens, product.brand.darkMode),
-    [OUTPUTS.site]: `${HEADER}\n${renderFontFaces(product.brand.tokens)}${renderTokens(product.brand.tokens, product.brand.darkMode)}`,
+    [OUTPUTS.site]: `${HEADER}\n${renderFontFaces(product.brand.tokens, siteWoff2(product.brand.tokens.fonts ?? []))}${renderTokens(product.brand.tokens, product.brand.darkMode)}`,
     [OUTPUTS.appConfig]: `${JSON.stringify(product, null, 2)}\n`,
     [OUTPUTS.appFonts]: renderAppFonts(product.brand.tokens),
     [OUTPUTS.appHtml]: renderIndexHtml(product),
