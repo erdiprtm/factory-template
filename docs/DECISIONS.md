@@ -2994,3 +2994,11 @@ Myna Fit's `pnpm verify` failed twice for reasons that weren't bugs, on a laptop
 - **Tests:**
   - `packages/core/src/billing/mayar.test.ts`: key and token guard, sandbox vs live base URL, request shape, the `redirectUrl` refusal retry, body statusCode authority, token checks, event mapping, status by id, amount mismatch, closed → expired.
   - `apps/api/test/mayar.test.ts`: paid flow on D1 found by providerRef, dedupe, no token grants nothing, retry until confirmed, another product's sale ignored, missed-webhook fallback, wiring.
+
+## D-151: A product draws its own link-preview card; OG images shrink for WhatsApp (2026-12-12)
+
+- **Why.** The default Open Graph card is the product name and page title on the primary colour. A product with a mascot, photos or a hero style had no way to show them when a link is shared to WhatsApp or social apps without editing a template page (`apps/site/src/pages/og/[slug].png.ts`).
+- **Hook.** A product may add `apps/site/src/features/og.ts` exporting `ogCard: OgCard` (type in `apps/site/src/lib/og.ts`). It gets `{ slug, title, kind: home | page | legal | seo, product, publicFile }` and returns a satori element tree plus its fonts. `publicFile` reads from the site's `public/` folder (fonts, photos). The endpoint finds the file with `import.meta.glob`, so a product without it keeps the default card. Per-article cards come for free: `kind: "seo"` with the article title.
+- **Size.** resvg's PNG of a card with a photo is ~400 KB, and WhatsApp drops large preview images. The endpoint now re-encodes with sharp as a palette PNG (quality 90): a photo card goes from ~385 KB to ~90 KB with no visible banding; text-only cards are a few KB. `sharp` 0.35.5 becomes a direct dependency of `@factory/site`, the version the workspace already pins (D-021 override).
+- **App shell.** The app's `index.html` (D-127) now carries `og:image` = `https://<domain.site>/og/home.png`, plus width/height and `twitter:card`, once the product has a domain. On one domain (D-068) a shared `https://<domain>/` is fetched from the app Worker, and it showed no image before. Without a domain, still no image: the site's workers.dev URL isn't known at theme time.
+

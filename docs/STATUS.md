@@ -4,6 +4,15 @@ Progress log, newest entry on top.
 
 ---
 
+## 2026-12-12: A product's own link-preview card; smaller OG images (D-151)
+
+- `apps/site/src/features/og.ts` (`export const ogCard: OgCard`) lets a product draw its 1200×630 card: mascot, photos, hero style, and per-article cards from `kind: "seo"`. Without it, the default card stays.
+- OG PNGs go through sharp as palette PNGs: a photo card is ~90 KB instead of ~385 KB, small enough for WhatsApp's preview.
+- The app shell's link preview shows the site's home card once the product has a domain (one-domain `https://<domain>/` was imageless).
+- Built for lolostes (cpns-app).
+
+---
+
 ## 2026-12-12: Mayar as a payment provider (D-150)
 
 - `payments.provider: "mayar"` (methods name the channels switched on in the Mayar dashboard, e.g. `["QRIS"]`, for the site copy only) uses Mayar's hosted page, through a V2 single payment request.
