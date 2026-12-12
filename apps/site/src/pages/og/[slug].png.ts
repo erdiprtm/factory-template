@@ -56,7 +56,8 @@ export const GET: APIRoute = async ({ params, props }) => {
     publicFile,
   };
   const custom = productCard ? await productCard(input) : null;
-  const svg = await satori(custom?.node ?? (await defaultCard(input.title)), {
+  const node = (custom?.node ?? (await defaultCard(input.title))) as Parameters<typeof satori>[0];
+  const svg = await satori(node, {
     width: 1200,
     height: 630,
     fonts: custom?.fonts ?? (await defaultFonts()),
