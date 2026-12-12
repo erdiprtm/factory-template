@@ -116,7 +116,8 @@
       "OVO",
       "VIRTUAL_ACCOUNT"
     ],
-    "showTerms": true
+    "showTerms": true,
+    "guestPlans": false
   },
   "legal": {
     "companyName": "PT Contoh Studio",

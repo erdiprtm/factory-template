@@ -55,6 +55,7 @@ import { type AuthEnv, getAuth } from "./core/auth";
 import { runScheduled } from "./core/cron";
 import { digitalRoutes } from "./core/digital";
 import { eraseAccount } from "./core/erase-account";
+import { guestPlanRoutes } from "./core/guest-plans";
 import { hasMarketingConsent, type MarketingEnv, marketingTrackingOn } from "./core/marketing";
 import { captureError, withMonitoring } from "./core/monitoring";
 import { type NotifyEnv, ownerAlert } from "./core/notify";
@@ -734,6 +735,7 @@ const routes = app
   .route("/admin", adminRoutes)
   // One-time digital purchases without an account (D-130): checkout, thank-you status, downloads.
   .route("/", digitalRoutes)
+  .route("/", guestPlanRoutes)
   // PRODUCT-OWNED features mount below. The example shows the requireAccess pattern.
   .route("/example", exampleFeature);
 

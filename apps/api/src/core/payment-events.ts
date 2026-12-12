@@ -40,7 +40,14 @@ export async function afterPaymentSettled(
   const tag = await recordServerEvent(db, { event, userId, valueIdr: amountIdr, utmCampaign, utmSource, experiment });
   const props = { plan: planId, amount_idr: amountIdr, utm_campaign: utmCampaign, ...tag };
   await defer(serverAnalytics(env).track(event, props, userId));
-  const owner = await db.select({ email: schema.user.email }).from(schema.user).where(eq(schema.user.id, userId)).get();
+  const account = await db
+    .select({ email: schema.user.email })
+    .from(schema.user)
+    .where(eq(schema.user.id, userId))
+    .get();
+  // A plan bought before signing in (D-154) has no account yet: the email typed at checkout.
+  const ownerEmail = account?.email ?? outcome.payment.buyerEmail;
+  const owner = ownerEmail ? { email: ownerEmail } : undefined;
   // The owner's ping (D-112), only once the provider confirmed: same place as the access grant.
   const tg = config.notifications.telegram;
   if (tg)

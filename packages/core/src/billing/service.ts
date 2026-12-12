@@ -1,7 +1,8 @@
 import { paymentCharges, payments, webhookEvents } from "@factory/db";
 import { and, countDistinct, eq, isNull, lt, lte, ne, or } from "drizzle-orm";
 import { type Db, type Entitlement, grantFromPayment } from "../entitlements";
-import { type Download, grantDownload } from "./digital";
+import { type Download, grantDownload, isGuestId } from "./digital";
+import { userIdForEmail } from "./guest-plan";
 import type { PaymentProvider, ProviderStatus } from "./provider";
 
 export type Plan = {
@@ -332,9 +333,17 @@ export async function settlePayment(
     };
   }
   if (!plan) return { kind: "ignored", reason: `unknown_plan ${payment.planId}` };
+  // A plan bought before signing in (D-154): an account with the buyer's email gets it now;
+  // otherwise the guest id holds it until that account exists (claimGuestPlans on sign-in).
+  const owner =
+    isGuestId(payment.userId) && payment.buyerEmail
+      ? ((await userIdForEmail(db, payment.buyerEmail)) ?? payment.userId)
+      : payment.userId;
+  if (owner !== payment.userId) await db.update(payments).set({ userId: owner }).where(eq(payments.id, payment.id));
+  const settled = { ...payment, userId: owner };
   const entitlement = await grantFromPayment(
     db,
-    { userId: payment.userId, paymentId: payment.id, planId: plan.id, months: grantMonths(plan), source: opts.source },
+    { userId: owner, paymentId: payment.id, planId: plan.id, months: grantMonths(plan), source: opts.source },
     now,
   );
   const providerRef = opts.providerRef ?? payment.providerRef;
@@ -346,7 +355,7 @@ export async function settlePayment(
   if (won.length === 0) return { kind: "ignored", reason: "already_paid" };
   return {
     kind: "processed",
-    payment: { ...payment, status: "paid", paidAt: now, providerRef, rawPayload: opts.raw },
+    payment: { ...settled, status: "paid", paidAt: now, providerRef, rawPayload: opts.raw },
     entitlement,
   };
 }

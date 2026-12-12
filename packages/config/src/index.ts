@@ -453,6 +453,9 @@ export const productSchema = z.object({
       provider: z.enum(["duitku", "doku", "pakasir", "piti", "mayar"]),
       methods: z.array(z.string().min(1)).nonempty(),
       showTerms: z.boolean().default(true),
+      // guestPlans (D-154): plans can be bought with an email before signing in; the browser that
+      // paid is signed in on return, and the period belongs to the email on every device.
+      guestPlans: z.boolean().default(false),
     })
     .superRefine((p, ctx) => {
       if (p.provider === "piti") {
