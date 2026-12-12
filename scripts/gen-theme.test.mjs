@@ -180,7 +180,9 @@ describe("installable web app (D-080)", () => {
     expect(html).toContain(`background:${product.brand.tokens.colors.light.background}`);
     expect(html).toContain("prefers-reduced-motion");
     // D-127: link previews of the app shell show the name and tagline.
-    const og = renderIndexHtml({ ...base, name: "Fit", tagline: 'Latihan & "protein"' });
+    // Without a domain (a product repo's own config may have one, D-151).
+    const noDomain = { ...base, domain: { app: null, site: null, anonymousHome: null } };
+    const og = renderIndexHtml({ ...noDomain, name: "Fit", tagline: 'Latihan & "protein"' });
     expect(og).toContain('<meta name="description" content="Latihan &amp; &quot;protein&quot;" />');
     expect(og).toContain('<meta property="og:title" content="Fit" />');
     expect(og).toContain('<meta property="og:site_name" content="Fit" />');
