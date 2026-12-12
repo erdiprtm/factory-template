@@ -3018,3 +3018,18 @@ Myna Fit's `pnpm verify` failed twice for reasons that weren't bugs, on a laptop
 - **Problem.** During an offer, /harga showed "Hemat Rp57.000 (36%)" worked out from the normal prices, next to the offer price. The app's /pricing already used the live prices (Rp47.000, 40%).
 - **Rule.** The highlighted plan's saving on /harga compares the prices charged now: each plan at its offer price while the offer runs (a plan without an offer at its normal price). When the offer has an end time, the normal-price saving is rendered hidden and the D-152 script swaps it in after the end.
 - **Test.** `apps/site/test/build.test.ts` checks the built line against the configured plans.
+
+## D-154: Plans bought before signing in; the browser that paid is signed in (2026-12-12)
+- **Ask (lolostes, Erdi OK 2026-12-12).** "Pay first, sign in after": a multi-step paywall right after the quiz, the buyer gives an email and pays (Mayar, QRIS), and comes back signed in. Extends D-130 (account-less digital purchases) to plans.
+- **Config.** `payments.guestPlans: boolean` (default false). Not with Pakasir (its method screen needs a session).
+- **Flow.**
+  1. `POST /api/plans/:id/guest-checkout` (per-IP limit): email, terms + privacy (marketing only if this device allowed it), touch, `next` (a path in this app only). The payment's `user_id` is a per-checkout `guest_<uuid>` with `buyer_email`, like D-130; consents and attribution hang on it. The price is the server's (founder/offer prices included).
+  2. The response sets an **HttpOnly cookie** (`guest_checkout`, 24 h, path `/api/auth/guest-checkout`, Secure when deployed). Its SHA-256 is stored in Better Auth's verification table for that payment before the provider is called.
+  3. The provider returns to `/beli/selesai?paymentId&k&next` (`k` = the D-130 HMAC key). The page polls `GET /api/plans/guest-status` (the D-128 missed-webhook fallback runs there too).
+  4. Paid: the page calls `POST /api/auth/guest-checkout/claim` (Better Auth endpoint, origin-checked, rate-limited). It needs the cookie: the payment link or the return URL alone never signs anyone in. Single use.
+- **Who gets signed in.**
+  - **No account has the email:** one is created (email not verified) and signed in. It is marked; the first sign-in that proves the email (magic link, code, Google) ends every other session of that account, so someone who paid with another person's email loses the session once the owner signs in.
+  - **An account already has the email:** no session is made here (that would be an account takeover for the price of a plan). The page says "Masuk pakai <email>"; the period is already on that account.
+- **The period belongs to the email.** `settlePayment` grants it to the account with that email when one exists, otherwise to the guest id. Every sign-in (any device, any method) runs `claimGuestPlans`, which moves paid guest periods with that email onto the account, keeping each length and never overlapping. Receipts, the owner's ping and CAPI use the buyer's email when there is no account yet.
+- **For products.** `startGuestCheckout({ planId, email, next })` (`apps/app/src/core/billing/guest-checkout.ts`) from a product's own paywall, web only.
+- **Tests.** `apps/api/test/guest-plans.test.ts`: off by default; validation and `next`; cookie and return URL; paid new email → signed in, link alone refused, single use; owner's real sign-in ends the guest session; existing account → no session, period on the account; unclaimed period moves on sign-in elsewhere.

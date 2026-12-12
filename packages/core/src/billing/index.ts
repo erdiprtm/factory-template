@@ -28,6 +28,7 @@ export {
 } from "./doku";
 export { DUITKU_MIN_AMOUNT_IDR, type DuitkuConfig, DuitkuProvider, hmacSha256Hex } from "./duitku";
 export { FakeProvider } from "./fake";
+export { claimGuestPlans, userIdForEmail } from "./guest-plan";
 export {
   MAYAR_API,
   MAYAR_METHOD_CODES,

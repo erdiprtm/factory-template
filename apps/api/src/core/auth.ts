@@ -1,7 +1,8 @@
 import { expo } from "@better-auth/expo";
+import { claimGuestPlans } from "@factory/core/billing";
 import { emailProvider } from "@factory/core/email";
 import { magicLinkEmail } from "@factory/core/email/templates";
-import { authSchema } from "@factory/db";
+import { authSchema, schema } from "@factory/db";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { emailOTP } from "better-auth/plugins/email-otp";
@@ -9,6 +10,7 @@ import { magicLink } from "better-auth/plugins/magic-link";
 import { drizzle } from "drizzle-orm/d1";
 import product from "../../../../product.config";
 import { appHandoff } from "./app-handoff";
+import { GUEST_CLAIM_PATH, guestCheckout, guestUserId } from "./guest-checkout";
 
 // The D1 binding type, taken from drizzle so this file needs no Worker ambient types (D-013).
 export type D1 = Parameters<typeof drizzle>[0];
@@ -147,6 +149,7 @@ function buildAuth(env: AuthEnv) {
         // The web→app code (D-120): 8 characters from 31, so 5 tries a minute per IP is plenty.
         "/app-handoff/redeem": { window: 60, max: 5 },
         "/app-handoff/create": { window: 60, max: 10 },
+        "/guest-checkout/claim": { window: 60, max: 10 },
         // "/sign-in/email-otp" keeps the email-otp plugin's own rule: 3 per minute per IP (D-079).
       },
     },
@@ -166,10 +169,24 @@ function buildAuth(env: AuthEnv) {
         create: {
           // Whichever was used first, the link or the code, the other one stops working (D-079).
           after: async (session, ctx) => {
-            if (!emailCode || !ctx) return;
+            if (!ctx) return;
             const user = await ctx.context.internalAdapter.findUserById(session.userId);
             if (!user) return;
             const adapter = ctx.context.internalAdapter;
+            if (product.payments.guestPlans) {
+              // D-154: plans bought with this email before the account existed move onto it, on
+              // any device and any sign-in method.
+              await claimGuestPlans(drizzle(env.DB, { schema }), { id: user.id, email: user.email });
+              // An account a guest checkout created: the first sign-in that proves the email ends
+              // every other session (someone who paid with another person's email loses it).
+              const mark = await adapter.findVerificationValue(guestUserId(user.id));
+              if (mark && ctx.path !== GUEST_CLAIM_PATH) {
+                for (const other of await adapter.listSessions(user.id))
+                  if (other.id !== session.id) await adapter.deleteSession(other.token);
+                await adapter.deleteVerificationByIdentifier(guestUserId(user.id));
+              }
+            }
+            if (!emailCode) return;
             const pair = await adapter.findVerificationValue(linkPairId(user.email));
             if (pair) await adapter.deleteVerificationByIdentifier(pair.value);
             await adapter.deleteVerificationByIdentifier(linkPairId(user.email));
@@ -182,6 +199,7 @@ function buildAuth(env: AuthEnv) {
       // Native clients (D-120): their scheme as origin, cookies handed to the Expo client.
       expo(),
       appHandoff(),
+      guestCheckout(env.DB),
       magicLink({
         expiresIn: 15 * 60,
         storeToken: "hashed",

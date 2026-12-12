@@ -4,6 +4,9 @@ Progress log, newest entry on top.
 
 ---
 
+## 2026-12-12: Buy a plan before signing in (D-154)
+- `payments.guestPlans`: pay a plan with just an email; the browser that paid comes back signed in (HttpOnly checkout cookie, never the link alone); the period belongs to the email on every device. An email that already has an account signs in as usual.
+
 ## 2026-12-12: /harga's saving follows the offer price (D-153)
 - The "Hemat Rp… (…%)" line on /harga is worked out from the prices charged now, so during an offer it matches the app's /pricing. After the offer's end the page swaps to the normal-price saving.
 
