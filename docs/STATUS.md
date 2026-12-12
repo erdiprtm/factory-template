@@ -4,6 +4,9 @@ Progress log, newest entry on top.
 
 ---
 
+## 2026-12-12: /harga's saving follows the offer price (D-153)
+- The "Hemat Rp… (…%)" line on /harga is worked out from the prices charged now, so during an offer it matches the app's /pricing. After the offer's end the page swaps to the normal-price saving.
+
 ## 2026-12-12: Time-limited founder price (D-152)
 
 - `founder.endsAt` (ISO with offset) and `founder.label`: an offer like "Diskon Tahun Baru · berlaku sampai 31 Januari" ends on its own, decided on the server; `limit` is now optional (one of the two is required).

@@ -3013,3 +3013,8 @@ Myna Fit's `pnpm verify` failed twice for reasons that weren't bugs, on a laptop
 - **E2E.** `e2e/tests/plans.ts` gives `firstPlan`/`lastPlan` with `priceIdr` = what checkout charges today (the offer price while it runs), so the purchase specs hold in a product repo with an offer switched on.
 - **Savings round down.** `savingVs` floors the percent, so a saving is never shown bigger than it is (Rp57.000 of Rp156.000 is 36.5%: "36%").
 
+
+## D-153: /harga's saving uses the prices charged now (2026-12-12)
+- **Problem.** During an offer, /harga showed "Hemat Rp57.000 (36%)" worked out from the normal prices, next to the offer price. The app's /pricing already used the live prices (Rp47.000, 40%).
+- **Rule.** The highlighted plan's saving on /harga compares the prices charged now: each plan at its offer price while the offer runs (a plan without an offer at its normal price). When the offer has an end time, the normal-price saving is rendered hidden and the D-152 script swaps it in after the end.
+- **Test.** `apps/site/test/build.test.ts` checks the built line against the configured plans.

@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { methodChips } from "@factory/core/pricing";
+import { comparedPlan, highlightedPlan, methodChips, savingVs } from "@factory/core/pricing";
 import { describe, expect, it } from "vitest";
 import product from "../../../product.config";
 
@@ -112,6 +112,22 @@ describe("built site", () => {
     for (const p of founders) expect(html).toContain(idr(p.founder?.priceIdr ?? 0));
     for (const tier of new Set(product.plans.flatMap((p) => (p.tier ? [p.tier] : []))))
       expect(html).toContain(`data-tier="${tier}"`);
+  });
+
+  it("the highlighted plan's saving uses the prices charged now, offer prices included (D-153)", () => {
+    const html = page("harga/index.html");
+    const best = highlightedPlan(product.plans);
+    const base = best ? comparedPlan(product.plans, best) : undefined;
+    if (!best || !base) return;
+    const now = (p: typeof best) => {
+      const f =
+        product.pricing.founderPrice && p.founder && !(p.founder.endsAt && Date.now() >= Date.parse(p.founder.endsAt))
+          ? p.founder
+          : null;
+      return { ...p, priceIdr: f?.priceIdr ?? p.priceIdr };
+    };
+    const s = savingVs(now(best), now(base));
+    if (s) expect(html).toContain(`Hemat ${idr(s.idr)} (${s.percent}%) dibanding ${base.label}`);
   });
 
   it("payment methods are compact chips from config, and the FAQ lists the same ones (D-098)", () => {
