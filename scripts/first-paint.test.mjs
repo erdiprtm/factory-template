@@ -1,0 +1,120 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { firstPaints } from "../apps/app/src/features/first-paint.ts";
+import { featureMessages } from "../apps/app/src/features/messages.ts";
+import product from "../product.config.ts";
+import { buildFirstPaints, checkFirstPaints, facesFor, firstPaintFile, firstPaintHtml } from "./first-paint.mjs";
+import { renderIndexHtml } from "./gen-theme.mjs";
+
+// D-156: static first paints for public routes. Built from the template's own index.html and a
+// stand-in message catalog, so it holds in every product repo whatever its list says.
+const scripts = '<script src="/_expo/static/js/web/entry-abc.js" defer></script>';
+const indexHtml = renderIndexHtml(product).replace("</body>", `${scripts}\n</body>`);
+const messages = { "x.title": 'Cek <Peluang> & "Lolos"', "x.body": "8 soal, 5 menit." };
+const entry = {
+  path: "/cek-level",
+  title: "x.title",
+  body: "x.body",
+  className: { screen: "max-w-lg px-5", block: "rounded-[28px] bg-primary p-6", title: "text-4xl font-heading-800" },
+};
+
+describe("first paint (D-156)", () => {
+  it("puts the route's heading and line in #root, in place of the splash", () => {
+    const html = firstPaintHtml(indexHtml, entry, messages, product);
+    expect(html).toContain(
+      '<div id="root"><div id="first-paint" aria-busy="true"><div class="max-w-lg px-5"><div class="rounded-[28px] bg-primary p-6">' +
+        '<h1 class="text-4xl font-heading-800">Cek &lt;Peluang&gt; &amp; &quot;Lolos&quot;</h1><p>8 soal, 5 menit.</p></div></div></div></div>',
+    );
+    expect(html).not.toContain('id="splash"');
+    // Everything else is the exported page: head, CSS, scripts.
+    expect(html).toContain(scripts);
+    expect(html.split('<style id="first-paint-style">')[0]).toBe(indexHtml.split('<div id="root">')[0]);
+    // Defaults carry no specificity, so the product's Tailwind classes win.
+    expect(html).toContain(":where(#first-paint){");
+    expect(html).toContain(`background:${product.brand.tokens.colors.light.background}`);
+  });
+
+  it("without classes or a line: a bare heading", () => {
+    const html = firstPaintHtml(indexHtml, { path: "/scan", title: "x.title" }, messages, product);
+    expect(html).toContain('<div id="first-paint" aria-busy="true"><div><div><h1>');
+    expect(html).not.toContain("<p>");
+  });
+
+  it("the heading's bundled font is preloaded and blocks, so it paints once at its real size", () => {
+    const fonts = {
+      brand: {
+        tokens: {
+          fonts: [
+            { family: "Heading", weight: 800, file: "Heading-XB.ttf" },
+            { family: "Body", weight: 400, file: "Body.ttf" },
+          ],
+        },
+      },
+    };
+    const css =
+      ".rounded-\\[28px\\]{border-radius:28px}.font-heading-800{font-family:Heading_800,system-ui,sans-serif}" +
+      '.font-other{font-family:"Not Bundled_400",system-ui}';
+    const used = { className: { title: "rounded-[28px] font-heading-800 font-other", body: "text-lg" } };
+    expect(facesFor(used, css, fonts)).toEqual([{ key: "Heading_800", file: "Heading-XB.ttf" }]);
+    expect(facesFor({ title: "x" }, css, fonts)).toEqual([]);
+
+    const face = {
+      key: "Heading_800",
+      urls: ["/_expo/static/fonts/Heading-XB.abc.woff2", "/assets/Heading-XB.def.ttf"],
+    };
+    const html = firstPaintHtml(indexHtml, entry, messages, product, [face]);
+    expect(html).toContain(
+      '<link rel="preload" href="/_expo/static/fonts/Heading-XB.abc.woff2" as="font" type="font/woff2" crossorigin></head>',
+    );
+    expect(html).toContain(
+      '@font-face{font-family:"Heading_800";src:url(/_expo/static/fonts/Heading-XB.abc.woff2) format("woff2"),' +
+        'url(/assets/Heading-XB.def.ttf) format("truetype");font-display:block}',
+    );
+    // Like react-native-web's <Text>: a line's trailing space counts, as in the real heading.
+    expect(html).toContain("white-space:pre-wrap");
+    expect(firstPaintHtml(indexHtml, entry, messages, product)).not.toContain("@font-face");
+  });
+
+  it("serves /<path> from <path>.html", () => {
+    expect(firstPaintFile("/cek-level")).toBe("cek-level.html");
+    expect(firstPaintFile("/a/b")).toBe("a/b.html");
+  });
+
+  it("refuses bad entries, all problems at once", () => {
+    const bad = [
+      { path: "/", title: "x.title" },
+      { path: "/Cek", title: "x.title" },
+      { path: "/ok", title: "missing.key" },
+      { path: "/ok", title: "x.title", body: "nope" },
+    ];
+    let error = "";
+    try {
+      checkFirstPaints(bad, messages);
+    } catch (e) {
+      error = String(e);
+    }
+    expect(error).toContain("- /: a path is lowercase segments");
+    expect(error).toContain("- /Cek: a path is lowercase segments");
+    expect(error).toContain('- /ok: no message "missing.key"');
+    expect(error).toContain("- /ok: listed twice");
+    expect(error).toContain('- /ok: no message "nope"');
+    expect(() => checkFirstPaints([entry], messages)).not.toThrow();
+  });
+
+  it("refuses to replace a real file, and an index.html without the splash", () => {
+    expect(() =>
+      buildFirstPaints({ indexHtml, entries: [entry], messages, product, exists: (f) => f === "cek-level.html" }),
+    ).toThrow(/would replace dist\/cek-level.html/);
+    expect(() => firstPaintHtml('<html><div id="root"></div></html>', entry, messages, product)).toThrow(/splash/);
+  });
+
+  it("the repo's own list is valid against its messages and index.html", () => {
+    const built = buildFirstPaints({
+      indexHtml: readFileSync(new URL("../apps/app/public/index.html", import.meta.url), "utf8"),
+      entries: firstPaints,
+      messages: featureMessages[product.locale.default],
+      product,
+    });
+    expect(Object.keys(built)).toEqual(firstPaints.map((e) => firstPaintFile(e.path)));
+  });
+});

@@ -236,7 +236,7 @@ export function decodeIco(buf) {
 /** start_url: "?source=pwa" tells an open from the home screen apart (pwa_open). */
 export const PWA_START_URL = "/?source=pwa";
 
-const escapeHtml = (s) =>
+export const escapeHtml = (s) =>
   String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
 /** The web app manifest: what Chrome needs to install (name, 192 + 512 icons, start_url, display). */
