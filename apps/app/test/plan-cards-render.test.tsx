@@ -20,6 +20,7 @@ vi.mock("../../../product.config", async (orig) => {
           priceIdr: 349000,
           tier: "juragan",
           bonusMonths: 2,
+          note: "aktif 14 bulan",
           founder: { priceIdr: 199000, limit: 50 },
         },
       ],
@@ -79,6 +80,8 @@ describe("PlanCards: tiers, bonus, founder price (D-116)", () => {
     expect(screen.getByTestId("tier-juragan").textContent).toBe("Juragan");
     expect(screen.getByTestId("bonus-j12").textContent).toBe(`${t("pricing.bonus")} 2 ${t("pricing.months")}`);
     expect(screen.queryByTestId("bonus-p6")).toBeNull();
+    expect(screen.getByTestId("note-j12").textContent).toBe("aktif 14 bulan"); // D-152
+    expect(screen.queryByTestId("note-p6")).toBeNull();
     await waitFor(() =>
       expect(screen.getByTestId("founder-j12").textContent).toBe(
         `${t("pricing.founder")} · 37 ${t("pricing.founderLeft")}`,

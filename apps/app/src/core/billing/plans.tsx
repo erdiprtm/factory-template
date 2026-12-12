@@ -157,6 +157,7 @@ export function PlanCards() {
                   plan={{
                     id: plan.id,
                     label: plan.label,
+                    note: plan.note,
                     months: plan.months,
                     bonusMonths: plan.bonusMonths,
                     tier: plan.tier,
@@ -192,6 +193,11 @@ export function PlanCards() {
                     ) : null}
                   </View>
                   <CardTitle>{plan.label}</CardTitle>
+                  {plan.note ? (
+                    <Text variant="muted" testID={`note-${plan.id}`}>
+                      {plan.note}
+                    </Text>
+                  ) : null}
                   {normalPrice ? (
                     <Text
                       variant="muted"

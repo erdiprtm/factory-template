@@ -60,6 +60,7 @@ const bonus = (plan: (typeof product.plans)[number]) => bonusLine(plan.bonusMont
             )}
             {saving(plan) && <p class="text-sm font-semibold text-link">{saving(plan)}</p>}
             {group.label ? <h4 class="text-lg font-semibold">{plan.label}</h4> : <h3 class="text-lg font-semibold">{plan.label}</h3>}
+            {plan.note && <p class="-mt-3 text-sm text-muted-foreground" data-testid="plan-note">{plan.note}</p>}
             {founder(plan) ? (
               <>
                 <p class="flex flex-wrap items-baseline gap-3" data-offer-until={founder(plan)?.endsAt}>

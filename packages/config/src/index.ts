@@ -19,6 +19,11 @@ const planSchema = z
     months: z.int().positive(),
     priceIdr: z.int().positive(),
     highlight: z.boolean().optional(),
+    /**
+     * A short line under the plan's name on /pricing and /harga (D-152), e.g. "aktif 4 bulan" when
+     * the label doesn't say the length ("Sampai SKD").
+     */
+    note: z.string().min(1).max(40).optional(),
     /** Groups plans under a heading on /pricing and /harga (D-116); its label is in pricing.tiers. */
     tier: tierId.optional(),
     /** Free months on top of `months` (D-116): access lasts months + bonusMonths. */
