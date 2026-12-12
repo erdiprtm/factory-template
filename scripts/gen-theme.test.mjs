@@ -186,6 +186,10 @@ describe("installable web app (D-080)", () => {
     expect(og).toContain('<meta property="og:site_name" content="Fit" />');
     expect(og).toContain('<meta property="og:description" content="Latihan &amp; &quot;protein&quot;" />');
     expect(og).not.toContain("og:image");
+    // D-151: with its own domain, the app shell shows the site's home card.
+    const img = renderIndexHtml({ ...base, domain: { app: "fit.id", site: "fit.id", anonymousHome: null } });
+    expect(img).toContain('<meta property="og:image" content="https://fit.id/og/home.png" />');
+    expect(img).toContain('<meta name="twitter:card" content="summary_large_image" />');
     const off = renderIndexHtml({ ...base, pwa: { ...base.pwa, enabled: false } });
     expect(off).not.toContain("manifest");
     expect(off).not.toContain("apple-");

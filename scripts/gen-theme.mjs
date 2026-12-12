@@ -299,12 +299,21 @@ export function renderIndexHtml(product) {
     '    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />',
     `    <title>${escapeHtml(product.name)}</title>`,
     // Link previews of any app URL a crawler reaches (D-127): name + tagline, never a blank card.
-    // No og:image: the app has none of its own (the site's OG images live on the site).
+    // og:image: the site's home card once the site has its own domain (D-151); the app draws none
+    // of its own. Without a domain the site's workers.dev URL isn't known here, so no image.
     `    <meta name="description" content="${escapeHtml(product.tagline)}" />`,
     '    <meta property="og:type" content="website" />',
     `    <meta property="og:site_name" content="${escapeHtml(product.name)}" />`,
     `    <meta property="og:title" content="${escapeHtml(product.name)}" />`,
     `    <meta property="og:description" content="${escapeHtml(product.tagline)}" />`,
+    ...(product.domain?.site
+      ? [
+          `    <meta property="og:image" content="https://${product.domain.site}/og/home.png" />`,
+          '    <meta property="og:image:width" content="1200" />',
+          '    <meta property="og:image:height" content="630" />',
+          '    <meta name="twitter:card" content="summary_large_image" />',
+        ]
+      : []),
     ...faviconTags().map((tag) => `    ${tag}`),
     ...pwaTags,
     "    <!-- The `react-native-web` recommended style reset: https://necolas.github.io/react-native-web/docs/setup/#root-element -->",
