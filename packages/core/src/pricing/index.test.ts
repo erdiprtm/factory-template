@@ -6,6 +6,7 @@ import {
   highlightedPlan,
   methodChips,
   methodLabel,
+  offerEndDate,
   perWeekIdr,
   planGroups,
   savingVs,
@@ -24,6 +25,11 @@ describe("pricing framing", () => {
   it("the 12-month plan's saving vs buying 6 months twice", () => {
     expect(savingVs(twelve, six)).toEqual({ idr: 49_000, percent: 16 });
     expect(savingVs(six, twelve)).toBeNull();
+    // D-152: rounded down, never bigger than it is (57/156 = 36.5%).
+    expect(savingVs({ id: "4m", months: 4, priceIdr: 99_000 }, { id: "1m", months: 1, priceIdr: 39_000 })).toEqual({
+      idr: 57_000,
+      percent: 36,
+    });
     expect(savingVs({ id: "x", months: 12, priceIdr: 400_000 }, six)).toBeNull();
   });
 
@@ -72,5 +78,13 @@ describe("tiers and bonus (D-116)", () => {
     expect(bonusLine(2, words)).toBe("+ bonus 2 bulan");
     expect(bonusLine(0, words)).toBeNull();
     expect(bonusLine(undefined, words)).toBeNull();
+  });
+});
+
+describe("offerEndDate (D-152)", () => {
+  it("names the day in WIB, whatever the offset written", () => {
+    expect(offerEndDate("2027-01-31T23:59:59+07:00", "id")).toBe("31 Januari");
+    expect(offerEndDate("2027-01-31T23:59:59+07:00", "en")).toBe("31 January");
+    expect(offerEndDate("2027-01-31T17:00:00+00:00", "id")).toBe("1 Februari"); // 00:00 WIB
   });
 });

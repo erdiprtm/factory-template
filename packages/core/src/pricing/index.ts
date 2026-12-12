@@ -26,7 +26,49 @@ export function savingVs(longer: PricedPlan, shorter: PricedPlan): { idr: number
   const sameMonths = (shorter.priceIdr / shorter.months) * longer.months;
   const idr = Math.round(sameMonths - longer.priceIdr);
   if (idr <= 0) return null;
-  return { idr, percent: Math.round((idr / sameMonths) * 100) };
+  // Rounded down (D-152): a saving is never shown bigger than it is.
+  return { idr, percent: Math.floor((idr / sameMonths) * 100) };
+}
+
+const MONTHS = {
+  id: [
+    "Januari",
+    "Februari",
+    "Maret",
+    "April",
+    "Mei",
+    "Juni",
+    "Juli",
+    "Agustus",
+    "September",
+    "Oktober",
+    "November",
+    "Desember",
+  ],
+  en: [
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+  ],
+};
+
+/**
+ * The day an offer ends, in WIB (Asia/Jakarta, UTC+7, no DST), e.g. "31 Januari" (D-152). No Intl:
+ * the same text on the site, the API and the native app.
+ */
+export function offerEndDate(endsAt: string, locale: string): string {
+  const wib = new Date(Date.parse(endsAt) + 7 * 3600_000);
+  const months = locale === "en" ? MONTHS.en : MONTHS.id;
+  return `${wib.getUTCDate()} ${months[wib.getUTCMonth()]}`;
 }
 
 /** The plan to highlight: the configured one, else the longest (usually the 12-month plan). */

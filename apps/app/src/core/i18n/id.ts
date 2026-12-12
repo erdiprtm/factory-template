@@ -245,6 +245,7 @@ export const id = {
   "pricing.bonus": "+ bonus",
   "pricing.founder": "Harga founder",
   "pricing.founderLeft": "slot tersisa",
+  "pricing.founderUntil": "berlaku sampai",
   "pricing.founderKept": "Harga founder kamu tetap berlaku",
   "pricing.normalPrice": "Harga normal",
   "upgrade.title": "Suka hasilnya? Buka akses penuh",

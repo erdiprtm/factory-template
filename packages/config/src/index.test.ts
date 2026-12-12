@@ -57,6 +57,15 @@ describe("defineProduct", () => {
       /lower than priceIdr/,
     );
     expect(() => defineProduct({ ...base, plans: [{ ...plan, founder: { priceIdr: 1000, limit: 0 } }] })).toThrow();
+    // D-152: a time-limited offer, with a name; it needs a limit or an end; the end has an offset.
+    const timed = { priceIdr: 69000, endsAt: "2027-01-31T23:59:59+07:00", label: "Diskon Tahun Baru" };
+    expect(defineProduct({ ...base, plans: [{ ...plan, founder: timed }] }).plans[0]?.founder).toEqual(timed);
+    expect(() => defineProduct({ ...base, plans: [{ ...plan, founder: { priceIdr: 1000 } }] })).toThrow(
+      /limit, an endsAt/,
+    );
+    expect(() =>
+      defineProduct({ ...base, plans: [{ ...plan, founder: { priceIdr: 1000, endsAt: "2027-01-31" } }] }),
+    ).toThrow(/ISO time with offset/);
     expect(() => defineProduct({ ...base, plans: [{ ...plan, tier: "Juragan" }] })).toThrow();
     expect(() => defineProduct({ ...base, plans: [{ ...plan, tier: "juragan" }], pricing: { tiers: {} } })).toThrow(
       /tier juragan has no label/,

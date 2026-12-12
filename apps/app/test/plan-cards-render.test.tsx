@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 // D-116: tier headings, "+ bonus N bulan" and the founder price (with slots left) from the server.
 // D-141: a founder buyer who keeps their price sees that instead of the slots left.
 // Core message keys and core's own plan cards (no product slots), product config mocked (D-078, D-103).
-const m = vi.hoisted(() => ({ calls: 0, kept: false }));
+const m = vi.hoisted(() => ({ calls: 0, kept: false, timed: false }));
 vi.mock("../../../product.config", async (orig) => {
   const real = ((await orig()) as { default: Record<string, unknown> }).default;
   return {
@@ -20,6 +20,7 @@ vi.mock("../../../product.config", async (orig) => {
           priceIdr: 349000,
           tier: "juragan",
           bonusMonths: 2,
+          note: "aktif 14 bulan",
           founder: { priceIdr: 199000, limit: 50 },
         },
       ],
@@ -43,7 +44,19 @@ vi.mock("../src/core/api", () => ({
             json: async () => ({
               plans: [
                 { id: "p6", priceIdr: 99000, founder: null },
-                { id: "j12", priceIdr: 199000, founder: { priceIdr: 199000, left: m.kept ? 0 : 37, kept: m.kept } },
+                {
+                  id: "j12",
+                  priceIdr: 199000,
+                  founder: m.timed
+                    ? {
+                        priceIdr: 199000,
+                        left: null,
+                        kept: false,
+                        endsAt: "2027-01-31T23:59:59+07:00",
+                        label: "Diskon Tahun Baru",
+                      }
+                    : { priceIdr: 199000, left: m.kept ? 0 : 37, kept: m.kept },
+                },
               ],
             }),
           };
@@ -67,6 +80,8 @@ describe("PlanCards: tiers, bonus, founder price (D-116)", () => {
     expect(screen.getByTestId("tier-juragan").textContent).toBe("Juragan");
     expect(screen.getByTestId("bonus-j12").textContent).toBe(`${t("pricing.bonus")} 2 ${t("pricing.months")}`);
     expect(screen.queryByTestId("bonus-p6")).toBeNull();
+    expect(screen.getByTestId("note-j12").textContent).toBe("aktif 14 bulan"); // D-152
+    expect(screen.queryByTestId("note-p6")).toBeNull();
     await waitFor(() =>
       expect(screen.getByTestId("founder-j12").textContent).toBe(
         `${t("pricing.founder")} · 37 ${t("pricing.founderLeft")}`,
@@ -87,5 +102,20 @@ describe("PlanCards: tiers, bonus, founder price (D-116)", () => {
     );
     await waitFor(() => expect(screen.getByTestId("founder-j12").textContent).toBe(t("pricing.founderKept")));
     expect(screen.getAllByText(`${t("pricing.buy")} Rp199.000`).length).toBeGreaterThan(0);
+  });
+
+  it("a time-limited offer (D-152) shows its name and end date, no slots", async () => {
+    m.timed = true;
+    render(
+      <I18nProvider>
+        <PlanCards />
+      </I18nProvider>,
+    );
+    await waitFor(() =>
+      expect(screen.getAllByTestId("founder-j12").at(-1)?.textContent).toBe(
+        `Diskon Tahun Baru · ${t("pricing.founderUntil")} 31 Januari`,
+      ),
+    );
+    m.timed = false;
   });
 });

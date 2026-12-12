@@ -31,7 +31,17 @@ const { fakeProvider } = await import("../src/core/payments");
 const { BASE, get, post, signInWithConsent } = await import("./helpers");
 
 type Prices = {
-  plans: { id: string; priceIdr: number; founder: { priceIdr: number; left: number; kept: boolean } | null }[];
+  plans: {
+    id: string;
+    priceIdr: number;
+    founder: {
+      priceIdr: number;
+      left: number | null;
+      kept: boolean;
+      endsAt: string | null;
+      label: string | null;
+    } | null;
+  }[];
 };
 const prices = async (cookie?: string) =>
   (await (await app.request(`${BASE}/api/pricing`, { headers: cookie ? { cookie } : {} }, env)).json()) as Prices;
@@ -42,7 +52,11 @@ describe("GET /api/pricing and checkout (D-116)", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("cache-control")).toBe("no-store");
     expect((await prices()).plans).toEqual([
-      { id: "founder-api", priceIdr: 99000, founder: { priceIdr: 99000, left: 1, kept: false } },
+      {
+        id: "founder-api",
+        priceIdr: 99000,
+        founder: { priceIdr: 99000, left: 1, kept: false, endsAt: null, label: null },
+      },
       { id: "plain-api", priceIdr: 149000, founder: null },
     ]);
 
@@ -77,7 +91,7 @@ describe("GET /api/pricing and checkout (D-116)", () => {
     expect((await prices(cookie)).plans[0]).toEqual({
       id: "founder-api",
       priceIdr: 99000,
-      founder: { priceIdr: 99000, left: 0, kept: true },
+      founder: { priceIdr: 99000, left: 0, kept: true, endsAt: null, label: null },
     });
     expect((await prices(buyer)).plans[0]).toEqual({ id: "founder-api", priceIdr: 249000, founder: null });
     const renewed = await (await post("/api/billing/checkout", cookie, { planId: "founder-api" })).json<{
