@@ -72,7 +72,14 @@ export async function afterPaymentSettled(
   // Meta CAPI (D-034): only after the provider confirmed, only with marketing consent.
   const capi = capiOptions(env);
   if (capi && owner)
-    await defer(sendPaymentConversion(db, capi, { event, payment: outcome.payment, email: owner.email }));
+    await defer(
+      sendPaymentConversion(db, capi, {
+        event,
+        payment: outcome.payment,
+        email: owner.email,
+        guestId: outcome.fromGuest,
+      }),
+    );
 
   const plan = config.plans.find((p) => p.id === planId);
   if (owner && plan) {

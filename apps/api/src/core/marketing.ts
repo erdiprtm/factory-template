@@ -38,6 +38,9 @@ export async function hasMarketingConsent(db: Db, userId: string): Promise<boole
  * Purchase/renewal to Meta after the webhook confirmed the payment. Sent only if the buyer had
  * marketing consent at checkout (the context row exists) AND still has it now. The context row is
  * deleted after a successful send; a failed send leaves it for the 7-day purge.
+ * A plan bought before signing in that settled onto an existing account (D-154) brings the guest
+ * id it was bought under (`guestId`): the consent ticked at that checkout counts too (D-158), and
+ * the visit's attribution lives there.
  */
 export async function sendPaymentConversion(
   db: Db,
@@ -46,15 +49,21 @@ export async function sendPaymentConversion(
     event: "purchase" | "renewal";
     payment: { id: string; userId: string; amountIdr: number; paidAt: Date | null };
     email: string;
+    guestId?: string;
   },
 ): Promise<boolean> {
   const ctx = await takeCheckoutContext(db, input.payment.id);
   if (!ctx) return false;
-  if (!(await hasMarketingConsent(db, input.payment.userId)) || !ctx.userAgent) {
+  const consented =
+    (await hasMarketingConsent(db, input.payment.userId)) ||
+    (input.guestId !== undefined && (await hasMarketingConsent(db, input.guestId)));
+  if (!consented || !ctx.userAgent) {
     await dropCheckoutContext(db, input.payment.id);
     return false;
   }
-  const attribution = await attributionFor(db, input.payment.userId);
+  const attribution =
+    (await attributionFor(db, input.payment.userId)) ??
+    (input.guestId ? await attributionFor(db, input.guestId) : null);
   const fbc =
     ctx.fbc ?? (attribution?.fbclid ? fbcFromClick(attribution.fbclid, attribution.firstSeenAt.getTime()) : null);
   const event = await capiEvent({

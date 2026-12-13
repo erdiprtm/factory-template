@@ -3063,3 +3063,8 @@ Myna Fit's `pnpm verify` failed twice for reasons that weren't bugs, on a laptop
 - **Cost.** lolostes' `cek-level.html` grows from about 3 KB to 37 KB raw / 27 KB gzip (one 24 KB .woff2). Only on first-paint routes, and only for the faces the heading and line use.
 - **Measured.** Local (lolostes build, `wrangler dev`): the static heading paints at 64–104 ms real time in 3/3 runs, and Lighthouse mobile scores 99–100 in 5/5 runs.
 - **Tests.** `scripts/first-paint.test.mjs`: the face is a `data:` URI (woff2 or ttf), the head is unchanged (no preload).
+
+## D-158: CAPI honours the consent ticked at a guest checkout (2026-12-13)
+- **Bug (lolostes, Erdi's first real purchase).** A plan bought before signing in (D-154) records the consents and the CAPI checkout context on its guest id. When the email already has an account, `settlePayment` moves the payment onto that account, and `sendPaymentConversion` checked marketing consent on the account only. Unless the account had granted marketing on its own, the context was dropped and no Purchase reached Meta.
+- **Fix.** A processed outcome that moved a guest payment carries `fromGuest` (the guest id). `sendPaymentConversion({ guestId })` accepts marketing consent on the account **or** on that guest id (ticked at this very checkout, minutes earlier), and falls back to the guest's attribution for `fbc`. Withdrawal still works: the context row only exists when marketing was granted at checkout, and the Pixel/CAPI stay off once the choice is "denied" on the device.
+- **Test.** `apps/api/test/guest-plans.test.ts`: existing account without marketing, guest checkout with marketing → no Purchase without the guest id, Purchase with it.

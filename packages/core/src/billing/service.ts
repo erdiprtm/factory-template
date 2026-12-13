@@ -204,7 +204,14 @@ export type WebhookOutcome =
    * `entitlement` (a plan) or `download` (a digital purchase, D-130) is set only for the one caller
    * that moved the payment to paid (D-092), so the purchase events and the email go out once.
    */
-  | { kind: "processed"; payment: Payment; entitlement: Entitlement | null; download?: Download | null };
+  | {
+      kind: "processed";
+      payment: Payment;
+      entitlement: Entitlement | null;
+      download?: Download | null;
+      /** A guest plan (D-154) settled onto an existing account: the guest id the checkout used. */
+      fromGuest?: string;
+    };
 
 export type SettleOutcome = Extract<WebhookOutcome, { kind: "ignored" | "processed" }>;
 
@@ -357,6 +364,7 @@ export async function settlePayment(
     kind: "processed",
     payment: { ...settled, status: "paid", paidAt: now, providerRef, rawPayload: opts.raw },
     entitlement,
+    ...(owner !== payment.userId ? { fromGuest: payment.userId } : {}),
   };
 }
 
