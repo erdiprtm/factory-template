@@ -4,6 +4,8 @@ Progress log, newest entry on top.
 
 ---
 
+## 2026-12-13: CAPI sends guest-checkout purchases that land on an existing account (D-158)
+- The marketing consent ticked at a guest checkout now counts after the plan moves onto the email's account.
 ## 2026-12-13: The first paint's font is inlined (D-157)
 - A preloaded font raced the bundle: on about half of the runs React replaced the static heading before it ever painted, and LCP went back to ~4.3 s. The heading's face is now a `data:` URI in that page, so the heading always paints in the first frame.
 

@@ -1,9 +1,11 @@
 import { env } from "cloudflare:workers";
 import { config } from "@factory/config/product";
+import { saveCheckoutContext } from "@factory/core/meta";
 import { entitlements, payments, schema } from "@factory/db";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { sendPaymentConversion } from "../src/core/marketing";
 import { fakeProvider } from "../src/core/payments";
 import { app } from "../src/index";
 import { BASE, call, get, signIn } from "./helpers";
@@ -159,5 +161,41 @@ describe("guest plan checkout (D-154)", () => {
     expect(owner).not.toMatch(/^guest_/);
     expect(await periodsOf(guest)).toHaveLength(0);
     expect(await periodsOf(owner)).toHaveLength(1);
+  });
+
+  it("CAPI: marketing ticked at a guest checkout counts when the plan lands on an existing account (D-158)", async () => {
+    const email = uniqueEmail("capi-guest");
+    await signIn(email); // an account without marketing consent
+    const { body } = await buy(email, ["terms", "privacy", "marketing"]);
+    const guest = (await db.select().from(payments).where(eq(payments.id, body.paymentId)).get())?.userId as string;
+    const context = () =>
+      saveCheckoutContext(db, body.paymentId, {
+        fbp: "fb.1.1596403881668.1116446470",
+        clientIp: "203.0.113.5",
+        userAgent: "Mozilla/5.0 (Linux; Android 14)",
+        sourceUrl: "http://localhost/cek-level",
+      });
+    await context();
+    await pay(body.paymentId);
+    const payment = (await db
+      .select()
+      .from(payments)
+      .where(eq(payments.id, body.paymentId))
+      .get()) as typeof payments.$inferSelect;
+    expect(payment.userId).not.toBe(guest);
+    const sent: unknown[] = [];
+    const opts = {
+      pixelId: "1234567890",
+      accessToken: "test-token",
+      fetchImpl: async (_url: RequestInfo | URL, init?: RequestInit) => {
+        sent.push(JSON.parse(init?.body as string));
+        return new Response("{}", { status: 200 });
+      },
+    };
+    // The account alone has no marketing consent: before D-158 the Purchase was dropped here.
+    expect(await sendPaymentConversion(db, opts, { event: "purchase", payment, email })).toBe(false);
+    await context();
+    expect(await sendPaymentConversion(db, opts, { event: "purchase", payment, email, guestId: guest })).toBe(true);
+    expect(JSON.stringify(sent)).toContain('"event_name":"Purchase"');
   });
 });
