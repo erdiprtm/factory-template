@@ -1,4 +1,5 @@
 import { env } from "cloudflare:workers";
+import { forSale } from "@factory/config";
 import { config } from "@factory/config/product";
 import { mockProvider } from "@factory/core/ai";
 import { currentPrice } from "@factory/core/billing";
@@ -74,9 +75,10 @@ export const get = (path: string, cookie: string | null) => call(path, { headers
 
 // Tests read plans from product.config.ts, so they pass in every product repo (D-028).
 type Plan = (typeof config.plans)[number];
-// The schema requires at least one plan.
-export const firstPlan = config.plans[0] as Plan;
-export const lastPlan = (config.plans[config.plans.length - 1] ?? firstPlan) as Plan;
+// Plans for sale only (D-160); the schema requires at least one.
+const sale = forSale(config.plans);
+export const firstPlan = sale[0] as Plan;
+export const lastPlan = (sale[sale.length - 1] ?? firstPlan) as Plan;
 /**
  * What a new buyer is charged for a plan right now: the founder price while its slots last when the
  * product turns it on, else priceIdr (D-116). Tests assert this, so they pass with founderPrice on or off.

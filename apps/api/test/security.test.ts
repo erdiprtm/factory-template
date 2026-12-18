@@ -1,4 +1,5 @@
 import { env } from "cloudflare:workers";
+import { forSale } from "@factory/config";
 import { config } from "@factory/config/product";
 import { describe, expect, it } from "vitest";
 import { app } from "../src/index";
@@ -68,7 +69,7 @@ describe("rate limits", () => {
         {
           method: "POST",
           headers: { "content-type": "application/json", origin: BASE, cookie },
-          body: JSON.stringify({ planId: config.plans[0]?.id }),
+          body: JSON.stringify({ planId: forSale(config.plans)[0]?.id }),
         },
         limitedEnv,
       );

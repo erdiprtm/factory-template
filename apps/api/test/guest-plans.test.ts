@@ -1,4 +1,5 @@
 import { env } from "cloudflare:workers";
+import { forSale } from "@factory/config";
 import { config } from "@factory/config/product";
 import { saveCheckoutContext } from "@factory/core/meta";
 import { entitlements, payments, schema } from "@factory/db";
@@ -15,7 +16,7 @@ import { BASE, call, get, signIn } from "./helpers";
 // email's, on every device. Turned on for this file only.
 const db = drizzle(env.DB, { schema });
 const payCfg = config.payments as typeof config.payments & { guestPlans: boolean };
-const plan = config.plans[0] as (typeof config.plans)[number];
+const plan = forSale(config.plans)[0] as (typeof config.plans)[number];
 const uniqueEmail = (tag: string) => `${tag}-${crypto.randomUUID()}@example.com`;
 const ip = () =>
   `10.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}`;

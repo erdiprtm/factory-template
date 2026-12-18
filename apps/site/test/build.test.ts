@@ -3,6 +3,9 @@ import { comparedPlan, highlightedPlan, methodChips, savingVs } from "@factory/c
 import { describe, expect, it } from "vitest";
 import product from "../../../product.config";
 
+// Plans for sale only (D-160).
+const salePlans = product.plans.filter((p) => !p.retired);
+
 // Checks the built site (dist/), produced by `astro build` before this runs (turbo test → build).
 const dist = new URL("../dist/", import.meta.url);
 const page = (path: string) => readFileSync(new URL(path, dist), "utf8");
@@ -104,20 +107,20 @@ describe("built site", () => {
 
   it("tiers, bonus months and the founder price follow product.config.ts (D-116)", () => {
     const html = page("harga/index.html");
-    const bonuses = product.plans.filter((p) => p.bonusMonths > 0);
+    const bonuses = salePlans.filter((p) => p.bonusMonths > 0);
     expect(html.match(/data-testid="plan-bonus"/g) ?? []).toHaveLength(bonuses.length);
     for (const p of bonuses) expect(html).toContain(`+ bonus ${p.bonusMonths} bulan`);
-    const founders = product.pricing.founderPrice ? product.plans.filter((p) => p.founder) : [];
+    const founders = product.pricing.founderPrice ? salePlans.filter((p) => p.founder) : [];
     expect(html.match(/data-testid="founder-price"/g) ?? []).toHaveLength(founders.length);
     for (const p of founders) expect(html).toContain(idr(p.founder?.priceIdr ?? 0));
-    for (const tier of new Set(product.plans.flatMap((p) => (p.tier ? [p.tier] : []))))
+    for (const tier of new Set(salePlans.flatMap((p) => (p.tier ? [p.tier] : []))))
       expect(html).toContain(`data-tier="${tier}"`);
   });
 
   it("the highlighted plan's saving uses the prices charged now, offer prices included (D-153)", () => {
     const html = page("harga/index.html");
-    const best = highlightedPlan(product.plans);
-    const base = best ? comparedPlan(product.plans, best) : undefined;
+    const best = highlightedPlan(salePlans);
+    const base = best ? comparedPlan(salePlans, best) : undefined;
     if (!best || !base) return;
     const now = (p: typeof best) => {
       const f =
@@ -141,7 +144,7 @@ describe("built site", () => {
 
   it("prices come from product.config.ts (no code edits needed)", () => {
     const html = page("harga/index.html");
-    for (const plan of product.plans) {
+    for (const plan of salePlans) {
       expect(html).toContain(plan.label);
       expect(html).toContain(idr(plan.priceIdr));
     }
