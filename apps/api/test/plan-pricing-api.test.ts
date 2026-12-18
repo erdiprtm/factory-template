@@ -21,6 +21,7 @@ vi.doMock("@factory/config/product", async (orig) => {
           founder: { priceIdr: 99000, limit: 1 },
         },
         { id: "plain-api", label: "6 bulan", months: 6, priceIdr: 149000, bonusMonths: 0 },
+        { id: "old-api", label: "1 bulan", months: 1, priceIdr: 39000, bonusMonths: 0, retired: true },
       ],
     },
   };
@@ -29,6 +30,7 @@ vi.doMock("@factory/config/product", async (orig) => {
 const { app } = await import("../src/index");
 const { fakeProvider } = await import("../src/core/payments");
 const { BASE, get, post, signInWithConsent } = await import("./helpers");
+const { config } = await import("@factory/config/product");
 
 type Prices = {
   plans: {
@@ -101,5 +103,31 @@ describe("GET /api/pricing and checkout (D-116)", () => {
       amountIdr: number;
     }>();
     expect(renewal.amountIdr).toBe(99000);
+  });
+});
+
+describe("retired plans (D-160)", () => {
+  it("are not sold, yet a checkout started before retiring still grants what was paid", async () => {
+    expect((await prices()).plans.map((p) => p.id)).toEqual(["founder-api", "plain-api"]);
+    const cookie = await signInWithConsent(`retired-${crypto.randomUUID()}@example.com`);
+    const refused = await post("/api/billing/checkout", cookie, { planId: "old-api" });
+    expect(refused.status).toBe(400);
+
+    // Started while the plan was still for sale, paid after it was retired.
+    const old = config.plans.find((p) => p.id === "old-api") as { retired?: boolean };
+    old.retired = false;
+    const started = await post("/api/billing/checkout", cookie, { planId: "old-api" });
+    old.retired = true;
+    expect(started.status).toBe(200);
+    const { paymentId } = await started.json<{ paymentId: string }>();
+    const hook = fakeProvider().pay(paymentId, `evt-${paymentId}`);
+    expect((await app.request(hook.url, hook, env)).status).toBe(200);
+    const status = await (await get(`/api/billing/status?paymentId=${paymentId}`, cookie)).json<{
+      amountIdr: number;
+      accessUntil: string | null;
+    }>();
+    expect(status.amountIdr).toBe(39000);
+    const months = (new Date(status.accessUntil ?? 0).getTime() - Date.now()) / (30.44 * 86_400_000);
+    expect(Math.round(months)).toBe(1);
   });
 });

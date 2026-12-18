@@ -20,6 +20,12 @@ const planSchema = z
     priceIdr: z.int().positive(),
     highlight: z.boolean().optional(),
     /**
+     * No longer sold (D-160): kept only so checkouts started before the change still grant what
+     * was paid, and so old payments keep their label. Never on /pricing, /harga, the paywall or
+     * the API's /pricing; new checkouts for it are refused.
+     */
+    retired: z.boolean().optional(),
+    /**
      * A short line under the plan's name on /pricing and /harga (D-152), e.g. "aktif 4 bulan" when
      * the label doesn't say the length ("Sampai SKD").
      */
@@ -426,6 +432,10 @@ export const productSchema = z.object({
       if (new Set(ids).size !== ids.length) ctx.addIssue({ code: "custom", message: "plan ids must be unique" });
       if (plans.filter((p) => p.highlight).length > 1)
         ctx.addIssue({ code: "custom", message: "at most one plan can be highlighted" });
+      if (plans.every((p) => p.retired))
+        ctx.addIssue({ code: "custom", message: "at least one plan must be for sale" });
+      if (plans.some((p) => p.retired && p.highlight))
+        ctx.addIssue({ code: "custom", message: "a retired plan can't be highlighted" });
     }),
   // One-time digital purchases (D-130), separate from plans: no access period, a download instead.
   digitalProducts: z.array(digitalProductSchema).default([]),
@@ -849,6 +859,8 @@ export const productSchema = z.object({
 export type ProductConfigInput = z.input<typeof productSchema>;
 export type ProductConfig = Omit<z.output<typeof productSchema>, "ai"> & { ai: AiConfig | null };
 export type Plan = ProductConfig["plans"][number];
+/** The plans still on sale (D-160): everything that shows or starts a checkout uses these. */
+export const forSale = <P extends { retired?: boolean }>(plans: readonly P[]): P[] => plans.filter((p) => !p.retired);
 export type DigitalProduct = ProductConfig["digitalProducts"][number];
 
 /** Validates product.config.ts at load time, so a bad config fails the build. */

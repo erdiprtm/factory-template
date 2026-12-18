@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import product from "../../../product.config";
-import { defineProduct, type ProductConfigInput } from "./index";
+import { defineProduct, forSale, type ProductConfigInput } from "./index";
 
 const base: ProductConfigInput = JSON.parse(JSON.stringify(product));
 
@@ -141,6 +141,18 @@ describe("defineProduct", () => {
   it("rejects duplicate plan ids", () => {
     const plan = { id: "6m", label: "6 bulan", months: 6, priceIdr: 149000 };
     expect(() => defineProduct({ ...base, plans: [plan, plan] })).toThrow(/plan ids must be unique/);
+  });
+
+  it("retired plans (D-160): not sold, never highlighted, at least one plan for sale", () => {
+    const sale = { id: "6m", label: "6 bulan", months: 6, priceIdr: 149000 };
+    const old = { id: "1m", label: "1 bulan", months: 1, priceIdr: 39000, retired: true };
+    const ok = defineProduct({ ...base, plans: [sale, old] });
+    expect(ok.plans.map((p) => p.retired)).toEqual([undefined, true]);
+    expect(forSale(ok.plans).map((p) => p.id)).toEqual(["6m"]);
+    expect(() => defineProduct({ ...base, plans: [old] })).toThrow(/at least one plan must be for sale/);
+    expect(() => defineProduct({ ...base, plans: [sale, { ...old, highlight: true }] })).toThrow(
+      /a retired plan can't be highlighted/,
+    );
   });
 
   it("rejects non-integer prices", () => {

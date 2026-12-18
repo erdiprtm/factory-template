@@ -1,3 +1,4 @@
+import { forSale } from "@factory/config";
 import { config } from "@factory/config/product";
 import { exportUserData, subscriptionSummary } from "@factory/core/account";
 import { isAdminEmail } from "@factory/core/admin";
@@ -470,7 +471,7 @@ const routes = app
     const userId = config.pricing.founderRenewal ? ((await readSessionUser(c.env, c.req.raw))?.id ?? null) : null;
     const renewal = { founderRenewal: config.pricing.founderRenewal, userId };
     const plans = await Promise.all(
-      config.plans.map(async (plan) => {
+      forSale(config.plans).map(async (plan) => {
         const now = await currentPrice(db(c.env), plan, config.pricing.founderPrice, renewal);
         return {
           id: plan.id,
@@ -507,7 +508,7 @@ const routes = app
   })
   .post("/billing/checkout", async (c) => {
     const parsed = checkoutBody.safeParse(await c.req.json().catch(() => null));
-    const plan = parsed.success ? config.plans.find((p) => p.id === parsed.data.planId) : undefined;
+    const plan = parsed.success ? forSale(config.plans).find((p) => p.id === parsed.data.planId) : undefined;
     if (!plan) return c.json({ error: "unknown_plan" as const }, 400);
     const user = c.get("user");
     const pending = await missingConsents(db(c.env), user.id, requiredConsents(config.legal));

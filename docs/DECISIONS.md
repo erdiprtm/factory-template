@@ -3075,3 +3075,10 @@ Myna Fit's `pnpm verify` failed twice for reasons that weren't bugs, on a laptop
 - **Consent.** The device's choice is the basis, exactly as for the browser Pixel (D-034): no "granted", no Lead from either side.
 - **`capiEvent`** takes `email` as optional (left out of `user_data` when missing) and `quiz_complete` (Lead).
 - **Tests.** `meta.test.ts`: Lead without an account has no `em`; `marketing.test.ts`: the endpoint refuses a body without the granted choice and answers 204 without CAPI.
+
+## D-160: Retired plans, kept for checkouts already started (2026-12-18)
+- **Why (lolostes one plan).** A product that stops selling a plan can't delete it from `product.config.ts`: a checkout opened before the deploy and paid after it would then settle with an unknown plan id and grant nothing.
+- **How.** `plans[].retired: true` (optional). `forSale(plans)` from `@factory/config` drops retired plans; it's used wherever a plan is offered or a checkout starts: `/api/pricing`, `/api/billing/checkout`, the guest checkout, the app's plan list, the site's pricing table, JSON-LD offers, `planList` and the lander's cheapest price. Settlement, webhooks, renewals, cron and admin keep reading every plan, so a pending payment for a retired plan still grants what was paid, and existing access is untouched.
+- **Rules.** At least one plan must be for sale; a retired plan can't be the highlighted one. With a single plan for sale, neither the site nor the app shows the "Paling hemat" badge (there is nothing to compare).
+- **Tests.** `packages/config` (schema rules, `forSale`), `plan-pricing-api.test.ts` (hidden from pricing, checkout refused with 400, a checkout started before retiring still grants on payment).
+

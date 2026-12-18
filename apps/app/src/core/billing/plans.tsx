@@ -68,7 +68,9 @@ export function PlanCards() {
   const [picking, setPicking] = useState<string | null>(null);
   const live = useLivePrices();
   // The price shown and charged now: the founder price while the server says it lasts.
-  const plans = product.plans.map((p) => ({ ...p, priceIdr: live[p.id]?.priceIdr ?? p.priceIdr }));
+  const plans = product.plans
+    .filter((p) => !p.retired)
+    .map((p) => ({ ...p, priceIdr: live[p.id]?.priceIdr ?? p.priceIdr }));
   const best = highlightedPlan(plans);
   // Store rules (Section 6b), enforced here too, whatever a product's planCard slot renders.
   if (!showsWebPrices(Platform.OS)) return null;
@@ -131,7 +133,7 @@ export function PlanCards() {
             </Text>
           ) : null}
           {group.plans.map((plan) => {
-            const highlighted = plan.id === best?.id;
+            const highlighted = plan.id === best?.id && plans.length > 1;
             const base = highlighted ? comparedPlan(plans, plan) : undefined;
             const saving = base ? savingVs(plan, base) : null;
             const founder = live[plan.id]?.founder ?? null;
