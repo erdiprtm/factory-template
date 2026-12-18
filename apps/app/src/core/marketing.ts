@@ -10,3 +10,6 @@ export function setMarketingChoice(_choice: MarketingChoice, _synced = false): v
 export async function syncMarketingConsent(_serverGranted: boolean): Promise<void> {}
 export function metaTrack(_event: string, _params?: { value?: number; currency?: "IDR" }, _eventId?: string): void {}
 export const fbIds = (): { fbp?: string; fbc?: string } => ({});
+
+/** Native: no Pixel; a no-op like the rest (D-159). */
+export async function metaLead(_eventId: string): Promise<void> {}

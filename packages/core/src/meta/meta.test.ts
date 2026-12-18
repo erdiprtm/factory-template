@@ -65,6 +65,26 @@ describe("capiEvent", () => {
   });
 });
 
+describe("capiEvent: Lead without an account (D-159)", () => {
+  it("is Lead, has no email hash, keeps external_id, fbp and the user agent", async () => {
+    const e = await capiEvent({
+      event: "quiz_complete",
+      eventId: "cek-abc123",
+      eventTime: new Date("2026-12-18T00:00:00Z"),
+      eventSourceUrl: "https://example.com/cek-level",
+      userId: "anon:device-1234567890123456",
+      fbp: "fb.1.1596403881668.1116446470",
+      userAgent: "Mozilla/5.0",
+    });
+    expect(e.event_name).toBe("Lead");
+    expect(e.event_id).toBe("cek-abc123");
+    expect(e.user_data).not.toHaveProperty("em");
+    expect(e.user_data).toMatchObject({ fbp: "fb.1.1596403881668.1116446470", client_user_agent: "Mozilla/5.0" });
+    expect((e.user_data as { external_id: string[] }).external_id[0]).toMatch(/^[0-9a-f]{64}$/);
+    expect(e).not.toHaveProperty("custom_data");
+  });
+});
+
 describe("sendCapi", () => {
   it("posts to the pixel's events edge with the token and the test code", async () => {
     const calls: [string, RequestInit][] = [];

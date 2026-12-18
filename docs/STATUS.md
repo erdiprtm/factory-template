@@ -4,6 +4,8 @@ Progress log, newest entry on top.
 
 ---
 
+## 2026-12-18: Meta Lead for a product's first result, browser + CAPI (D-159)
+- `metaLead(eventId)` in the app; `POST /api/meta/lead` sends the same Lead server-side with the device's marketing consent.
 ## 2026-12-13: CAPI sends guest-checkout purchases that land on an existing account (D-158)
 - The marketing consent ticked at a guest checkout now counts after the plan moves onto the email's account.
 ## 2026-12-13: The first paint's font is inlined (D-157)
