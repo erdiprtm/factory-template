@@ -13,6 +13,7 @@ import {
 } from "@factory/core/meta/events";
 import product from "../../../../product.config";
 import { apiBaseUrl } from "./api-base";
+import { currentTouch } from "./attribution";
 import { deployInfo } from "./deploy-env";
 
 type Stored = { choice: MarketingChoice; synced: boolean };
@@ -97,4 +98,24 @@ export function metaTrack(event: string, params?: { value?: number; currency?: "
 /** The Pixel's cookies, sent with checkout so the server's CAPI event matches this browser. */
 export function fbIds(): { fbp?: string; fbc?: string } {
   return readFbCookies(document.cookie);
+}
+
+/**
+ * A Lead (D-159): the visitor's first result. The Pixel's Lead and the server's CAPI Lead share
+ * `eventId`, so Meta counts it once. Only with a "granted" choice on this device, in production.
+ */
+export async function metaLead(eventId: string): Promise<void> {
+  if (marketingChoice() !== "granted" || !(await marketingActive())) return;
+  await initMarketing();
+  pixelTrack("quiz_complete", {}, eventId);
+  await fetch(`${apiBaseUrl()}/api/meta/lead`, {
+    method: "POST",
+    credentials: "include",
+    keepalive: true,
+    headers: {
+      "content-type": "application/json",
+      ...(currentTouch()?.anonId ? { "x-anon-id": currentTouch()?.anonId as string } : {}),
+    },
+    body: JSON.stringify({ eventId, sourceUrl: window.location.href, marketing: "granted", ...fbIds() }),
+  }).catch(() => null);
 }

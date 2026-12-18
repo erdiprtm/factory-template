@@ -23,11 +23,12 @@ export const normalizeEmail = (email: string) => email.trim().toLowerCase();
 export const fbcFromClick = (fbclid: string, seenAtMs: number) => `fb.1.${seenAtMs}.${fbclid}`;
 
 export type CapiInput = {
-  event: "purchase" | "renewal" | "signup_completed";
+  event: "purchase" | "renewal" | "signup_completed" | "quiz_complete";
   eventId: string;
   eventTime: Date;
   eventSourceUrl: string;
-  email: string;
+  /** Left out for a visitor without an account (a Lead from the first result, D-159). */
+  email?: string;
   userId: string;
   /** Integer IDR; left out for events without a value (CompleteRegistration). */
   valueIdr?: number;
@@ -40,7 +41,7 @@ export type CapiInput = {
 /** One server event in Meta's format. Email and external_id hashed; fbp/fbc/IP/UA never hashed. */
 export async function capiEvent(input: CapiInput) {
   const userData: Record<string, unknown> = {
-    em: [await sha256Hex(normalizeEmail(input.email))],
+    ...(input.email ? { em: [await sha256Hex(normalizeEmail(input.email))] } : {}),
     external_id: [await sha256Hex(input.userId)],
     client_user_agent: input.userAgent,
   };

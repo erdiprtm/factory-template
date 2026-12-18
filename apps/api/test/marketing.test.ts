@@ -134,3 +134,26 @@ describe("Conversions API", () => {
     expect(await db.select().from(paymentTracking).where(eq(paymentTracking.paymentId, paymentId))).toEqual([]);
   });
 });
+
+describe("Meta Lead endpoint (D-159)", () => {
+  const lead = (body: unknown) =>
+    app.request(
+      "/api/meta/lead",
+      {
+        method: "POST",
+        headers: { "content-type": "application/json", "user-agent": "Mozilla/5.0" },
+        body: JSON.stringify(body),
+      },
+      env,
+    );
+  it("refuses a body without the granted choice or a valid event id", async () => {
+    expect((await lead({ eventId: "cek-abc123", sourceUrl: "http://localhost/cek-level" })).status).toBe(400);
+    expect((await lead({ eventId: "x", sourceUrl: "http://localhost/cek-level", marketing: "granted" })).status).toBe(
+      400,
+    );
+  });
+  it("answers 204 and sends nothing when CAPI isn't configured (template: no Pixel ID)", async () => {
+    const res = await lead({ eventId: "cek-abc123", sourceUrl: "http://localhost/cek-level", marketing: "granted" });
+    expect(res.status).toBe(204);
+  });
+});

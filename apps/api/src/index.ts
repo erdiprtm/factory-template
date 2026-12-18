@@ -57,6 +57,7 @@ import { digitalRoutes } from "./core/digital";
 import { eraseAccount } from "./core/erase-account";
 import { guestPlanRoutes } from "./core/guest-plans";
 import { hasMarketingConsent, type MarketingEnv, marketingTrackingOn } from "./core/marketing";
+import { metaLeadRoutes } from "./core/meta-lead";
 import { captureError, withMonitoring } from "./core/monitoring";
 import { type NotifyEnv, ownerAlert } from "./core/notify";
 import { afterPaymentSettled, afterStatusCheck } from "./core/payment-events";
@@ -736,6 +737,8 @@ const routes = app
   // One-time digital purchases without an account (D-130): checkout, thank-you status, downloads.
   .route("/", digitalRoutes)
   .route("/", guestPlanRoutes)
+  // Meta Lead through CAPI, with the device's marketing consent (D-159).
+  .route("/", metaLeadRoutes)
   // PRODUCT-OWNED features mount below. The example shows the requireAccess pattern.
   .route("/example", exampleFeature);
 
