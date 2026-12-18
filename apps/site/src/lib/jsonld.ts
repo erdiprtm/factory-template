@@ -17,14 +17,16 @@ export function productLd(site: URL) {
     name: product.name,
     description: product.tagline,
     brand: { "@type": "Brand", name: product.name },
-    offers: product.plans.map((p) => ({
-      "@type": "Offer",
-      name: p.label,
-      price: String(p.priceIdr),
-      priceCurrency: "IDR",
-      availability: "https://schema.org/InStock",
-      url: new URL("/harga/", site).href,
-    })),
+    offers: product.plans
+      .filter((p) => !p.retired)
+      .map((p) => ({
+        "@type": "Offer",
+        name: p.label,
+        price: String(p.priceIdr),
+        priceCurrency: "IDR",
+        availability: "https://schema.org/InStock",
+        url: new URL("/harga/", site).href,
+      })),
   };
 }
 

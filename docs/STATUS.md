@@ -4,6 +4,8 @@ Progress log, newest entry on top.
 
 ---
 
+## 2026-12-18: Retired plans (D-160)
+- `plans[].retired: true` stops selling a plan everywhere (pricing, checkout, site, app) while payments already started for it still grant.
 ## 2026-12-18: Meta Lead for a product's first result, browser + CAPI (D-159)
 - `metaLead(eventId)` in the app; `POST /api/meta/lead` sends the same Lead server-side with the device's marketing consent.
 ## 2026-12-13: CAPI sends guest-checkout purchases that land on an existing account (D-158)

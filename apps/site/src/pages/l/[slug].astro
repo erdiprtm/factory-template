@@ -16,7 +16,7 @@ export async function getStaticPaths() {
 const { lander } = Astro.props;
 const { hook, sub, cta, description, proof } = lander.data;
 const { Content } = await render(lander);
-const cheapest = cheapestPerWeekIdr(product.plans);
+const cheapest = cheapestPerWeekIdr(product.plans.filter((p) => !p.retired));
 const quizUrl = `${appUrl}/quiz`;
 ---
 

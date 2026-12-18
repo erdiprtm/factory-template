@@ -3,7 +3,9 @@ import { bonusLine, comparedPlan, highlightedPlan, methodChips, offerEndDate, pe
 import { appUrl, formatIdr, product } from "../lib/site";
 // Plans come straight from product.config.ts: changing prices needs no code edits. Same framing
 // as the app's paywall (D-037): per week, and the highlighted plan's saving.
-const best = highlightedPlan(product.plans);
+// D-160: retired plans are only kept for checkouts already started; never shown.
+const salePlans = product.plans.filter((p) => !p.retired);
+const best = highlightedPlan(salePlans);
 // D-116: tiers as headed groups (flat plans: one group, no heading), "+ bonus N bulan", and the
 // founder price while pricing.founderPrice is on. The site is static, so it names the limit ("untuk
 // N pembeli pertama"); the app's /pricing shows the slots left and checkout charges what the server
@@ -11,7 +13,7 @@ const best = highlightedPlan(product.plans);
 // D-152: an offer with `endsAt` ("Diskon Tahun Baru · berlaku sampai 31 Januari") is left out of a
 // build made after it ended, and a small script swaps to the normal price on pages built before,
 // once the visitor's clock passes it (the server charges the normal price from that moment anyway).
-const groups = planGroups(product.plans, product.pricing.tiers);
+const groups = planGroups(salePlans, product.pricing.tiers);
 type SitePlan = (typeof product.plans)[number];
 const founder = (plan: SitePlan) =>
   product.pricing.founderPrice && plan.founder && !(plan.founder.endsAt && Date.now() >= Date.parse(plan.founder.endsAt))
@@ -32,13 +34,13 @@ const founderBanner = (plan: SitePlan) => {
 // offer price, as the app's /pricing does; after an offer's end the script swaps in the normal one.
 const priceNow = (plan: SitePlan, offer: boolean) => ({ ...plan, priceIdr: (offer && founder(plan)?.priceIdr) || plan.priceIdr });
 const saving = (plan: SitePlan, offer = true) => {
-  const base = plan.id === best?.id ? comparedPlan(product.plans, plan) : undefined;
+  const base = plan.id === best?.id ? comparedPlan(salePlans, plan) : undefined;
   const s = base ? savingVs(priceNow(plan, offer), priceNow(base, offer)) : null;
   return s && base ? `Hemat ${formatIdr(s.idr)} (${s.percent}%) dibanding ${base.label}` : null;
 };
 // When an offer with an end time touches the saving, its normal-price line is rendered hidden too.
 const savingEnds = (plan: SitePlan) => {
-  const base = plan.id === best?.id ? comparedPlan(product.plans, plan) : undefined;
+  const base = plan.id === best?.id ? comparedPlan(salePlans, plan) : undefined;
   return founder(plan)?.endsAt ?? (base && founder(base)?.endsAt) ?? undefined;
 };
 const bonus = (plan: (typeof product.plans)[number]) => bonusLine(plan.bonusMonths, { bonus: "+ bonus", months: "bulan" });
@@ -56,7 +58,7 @@ const bonus = (plan: (typeof product.plans)[number]) => bonusLine(plan.bonusMont
               plan.id === best?.id ? "border-2 border-primary" : "border-border",
             ]}
           >
-            {plan.id === best?.id && (
+            {plan.id === best?.id && salePlans.length > 1 && (
               <p class="self-start rounded-full bg-accent px-3 py-1 text-xs font-semibold text-accent-foreground">
                 Paling hemat
               </p>

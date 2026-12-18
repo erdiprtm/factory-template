@@ -1,3 +1,4 @@
+import { forSale } from "@factory/config";
 import { config } from "@factory/config/product";
 import { saveAttribution } from "@factory/core/attribution";
 import { checkPaymentStatus, checkPurchaseKey, guestId, purchaseKey, startCheckout } from "@factory/core/billing";
@@ -72,7 +73,7 @@ export const guestPlanRoutes = new Hono<{ Bindings: Bindings }>()
   .use("/plans/:id/guest-checkout", rateLimit("CHECKOUT_LIMITER", clientIp))
   .post("/plans/:id/guest-checkout", async (c) => {
     if (!config.payments.guestPlans) return c.json({ error: "not_found" as const }, 404);
-    const plan = config.plans.find((p) => p.id === c.req.param("id"));
+    const plan = forSale(config.plans).find((p) => p.id === c.req.param("id"));
     if (!plan) return c.json({ error: "unknown_plan" as const }, 404);
     const parsed = checkoutBody.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json({ error: "invalid_body" as const }, 400);

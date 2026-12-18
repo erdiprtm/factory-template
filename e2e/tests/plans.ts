@@ -13,7 +13,8 @@ const charged = (plan: Plan): Plan => {
   const on = product.pricing.founderPrice && f && !(f.endsAt && Date.now() >= Date.parse(f.endsAt));
   return on ? { ...plan, priceIdr: f.priceIdr } : plan;
 };
-// The schema requires at least one plan. priceIdr = the price charged now.
-export const firstPlan = charged(product.plans[0] as Plan);
-export const lastPlan = charged((product.plans[product.plans.length - 1] ?? product.plans[0]) as Plan);
+// Plans for sale only (D-160): the schema requires at least one. priceIdr = the price charged now.
+const sale = product.plans.filter((p) => !p.retired) as Plan[];
+export const firstPlan = charged(sale[0] as Plan);
+export const lastPlan = charged((sale[sale.length - 1] ?? sale[0]) as Plan);
 export const idr = (n: number) => `Rp${n.toLocaleString("id-ID")}`;

@@ -72,7 +72,10 @@ export function fillPlaceholders(text: string): string {
     companyName: product.legal.companyName,
     contactEmail: product.legal.contactEmail,
     trialDays: String(product.trial.days),
-    planList: product.plans.map((p) => `${p.label} (${idr(p.priceIdr)})`).join(", "),
+    planList: product.plans
+      .filter((p) => !p.retired)
+      .map((p) => `${p.label} (${idr(p.priceIdr)})`)
+      .join(", "),
     refundPolicy: product.legal.refundPolicy,
     productDataDescription: product.legal.productDataDescription,
     aiProcessor: aiProcessorLine(product.ai),
@@ -88,7 +91,7 @@ export function fillPlaceholders(text: string): string {
  * The plan lengths from config (D-125), e.g. "3 atau 6 bulan": site copy never names lengths a
  * product doesn't sell.
  */
-export function planLengths(plans: readonly { months: number }[] = product.plans): string {
+export function planLengths(plans: readonly { months: number }[] = product.plans.filter((p) => !p.retired)): string {
   const months = [...new Set(plans.map((p) => p.months))].sort((a, b) => a - b);
   const list = months.length > 1 ? `${months.slice(0, -1).join(", ")} atau ${months.at(-1)}` : `${months[0]}`;
   return `${list} bulan`;
