@@ -15,7 +15,11 @@ import {
 // Holds in every product repo: configs are built from this repo's own, with `ai` swapped.
 const base: ProductConfigInput = JSON.parse(JSON.stringify(product));
 const withAi = (ai: unknown, sensitiveDataConsent = false) =>
-  defineProduct({ ...base, legal: { ...base.legal, sensitiveDataConsent }, ai } as ProductConfigInput).ai;
+  defineProduct({
+    ...base,
+    legal: { ...base.legal, sensitiveDataConsent, ...(sensitiveDataConsent ? { consentStyle: "single" } : {}) },
+    ai,
+  } as ProductConfigInput).ai;
 
 describe("privacy policy AI processor", () => {
   it("names OpenRouter and the model's provider, with the routing rules in force", () => {

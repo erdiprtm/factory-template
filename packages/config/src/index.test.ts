@@ -305,7 +305,11 @@ describe("defineProduct", () => {
 
   describe("ai providers (D-083, D-084)", () => {
     const withAi = (ai: unknown, sensitiveDataConsent = false) =>
-      defineProduct({ ...base, legal: { ...base.legal, sensitiveDataConsent }, ai } as ProductConfigInput);
+      defineProduct({
+        ...base,
+        legal: { ...base.legal, sensitiveDataConsent, ...(sensitiveDataConsent ? { consentStyle: "single" } : {}) },
+        ai,
+      } as ProductConfigInput);
 
     it("openai keeps its shape and defaults", () => {
       expect(withAi({ provider: "openai", model: "gpt-6-luna" }).ai).toEqual({
