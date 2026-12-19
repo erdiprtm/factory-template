@@ -191,6 +191,14 @@ describe("defineProduct", () => {
     expect(() => defineProduct({ ...base, legal: { ...base.legal, consentPlacement: "popup" as never } })).toThrow();
   });
 
+  it("clickwrap consent only without health data (D-164)", () => {
+    const legal = { ...base.legal, consentStyle: "clickwrap" as const };
+    expect(defineProduct({ ...base, legal: { ...legal, sensitiveDataConsent: false } }).legal.consentStyle).toBe(
+      "clickwrap",
+    );
+    expect(() => defineProduct({ ...base, legal: { ...legal, sensitiveDataConsent: true } })).toThrow(/explicit tick/);
+  });
+
   it("rejects slugs that can't be Worker names", () => {
     expect(() => defineProduct({ ...base, slug: "Bad_Slug" })).toThrow(/slug/);
   });

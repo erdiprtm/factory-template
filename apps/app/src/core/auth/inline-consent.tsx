@@ -4,8 +4,8 @@ import { View } from "react-native";
 import product from "../../../../../product.config";
 import { acceptAnonymousConsents } from "../api";
 import { useI18n } from "../i18n";
-import { ConsentChecks } from "./consent-checks";
-import { type ConsentType, canAccept } from "./consent-rules";
+import { ConsentChecks, consentReady } from "./consent-checks";
+import type { ConsentType } from "./consent-rules";
 import { useMe, useRefreshMe } from "./use-me";
 
 /** Where a visitor consents before signup (D-043, D-074): a screen first, or a row in the quiz. */
@@ -16,7 +16,7 @@ export type InlineConsent = {
   needed: ConsentType[];
   /** True while /api/me is loading: what's needed isn't known yet, so the step stays locked. */
   pending: boolean;
-  /** True when nothing is needed, or the visitor ticked the box(es). */
+  /** True when nothing is needed, the visitor ticked the box(es), or the style is clickwrap (D-164). */
   ticked: boolean;
   /** The visitor tried to go on without ticking (D-124): the row says "Centang persetujuan dulu, ya". */
   nudged: boolean;
@@ -27,8 +27,9 @@ export type InlineConsent = {
 
 /**
  * Consent inside a flow instead of a screen before it (D-074): the quiz's first or last question,
- * or a product's entry screen (put `row` above the main action and run the action only after
- * `await accept()` returns true). The checkboxes and links are core's; the server still answers 403
+ * or a product's entry screen (put `row` above the main action, or under it with
+ * legal.consentStyle "clickwrap" (D-164), and run the action only after `await accept()` returns
+ * true; with clickwrap, accept() needs no tick: pressing the action is the agreement). The checkboxes and links are core's; the server still answers 403
  * consent_required to anything that processes data without the consents.
  */
 export function useInlineConsent(): InlineConsent {
@@ -40,7 +41,7 @@ export function useInlineConsent(): InlineConsent {
   const [nudged, setNudged] = useState(false);
   const pending = me.isPending;
   const needed = (me.data?.user || !me.data ? [] : me.data.missingConsents) as ConsentType[];
-  const ticked = !pending && (needed.length === 0 || canAccept(needed, checked));
+  const ticked = !pending && (needed.length === 0 || consentReady(needed, checked));
   const showNudge = nudged && !ticked;
   return {
     needed,
@@ -50,7 +51,7 @@ export function useInlineConsent(): InlineConsent {
     accept: async () => {
       if (pending) return false;
       if (needed.length === 0) return true;
-      if (!canAccept(needed, checked)) {
+      if (!consentReady(needed, checked)) {
         setNudged(true);
         return false;
       }

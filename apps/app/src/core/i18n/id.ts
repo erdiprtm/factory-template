@@ -67,6 +67,11 @@ export const id = {
   "consent.read": "Baca:",
   "consent.termsDoc": "Syarat & Ketentuan",
   "consent.privacyDoc": "Kebijakan Privasi",
+  // legal.consentStyle "clickwrap" (D-164): the line under the main button. {terms} and {privacy}
+  // become links to the documents, {name} the product name.
+  "consent.clickwrap": "Dengan lanjut, kamu setuju {terms} & {privacy} {name}.",
+  "consent.clickwrapTerms": "Syarat",
+  "consent.clickwrapPrivacy": "Privasi",
   "common.loading": "Memuat…",
   "home.openExample": "Buka fitur contoh (berbayar)",
   "home.pricing": "Paket",
