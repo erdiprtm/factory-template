@@ -77,6 +77,19 @@ export function storeProcessorLine(native: Pick<ProductConfig["native"], "iap">)
  * Fills {{placeholders}} from `values`; unknown ones stay as they are. A placeholder alone on its
  * line that fills in empty (e.g. no AI) removes the whole line, so a list keeps no blank bullet.
  */
+/**
+ * Conditional blocks in legal content (D-161), each marker on its own line:
+ * `<!-- if:trial -->` … `<!-- else -->` … `<!-- endif -->` keeps the part that matches the product,
+ * and `<!-- if:draft -->` … `<!-- endif -->` (the "this is a template" note) disappears once the
+ * pages are reviewed and built for production, like the banner.
+ */
+export function legalBlocks(text: string, on: Record<string, boolean>): string {
+  return text.replace(
+    /^<!-- if:(\w+) -->\r?\n([\s\S]*?)(?:^<!-- else -->\r?\n([\s\S]*?))?^<!-- endif -->\r?\n?/gm,
+    (_m, key: string, yes: string, no?: string) => (on[key] ? yes : (no ?? "")),
+  );
+}
+
 export function fillTemplate(text: string, values: Record<string, string>): string {
   return text
     .replace(/^\{\{(\w+)\}\}\r?\n/gm, (match, key: string) => (values[key] === "" ? "" : match))

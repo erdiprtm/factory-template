@@ -5,6 +5,7 @@ import {
   aiProcessorLine,
   clarityProcessorLine,
   fillTemplate,
+  legalBlocks,
   paymentProcessorLine,
   paymentProcessorName,
   storeProcessorLine,
@@ -84,7 +85,7 @@ export function fillPlaceholders(text: string): string {
     storeProcessor: storeProcessorLine(product.native),
     paymentProcessorName: paymentProcessorName(product.payments),
   };
-  return fillTemplate(text, values);
+  return fillTemplate(legalBlocks(text, { trial: product.trial.enabled, draft: showLegalBanner }), values);
 }
 
 /**

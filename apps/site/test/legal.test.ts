@@ -5,6 +5,7 @@ import product from "../../../product.config";
 import {
   aiProcessorLine,
   fillTemplate,
+  legalBlocks,
   paymentProcessorLine,
   paymentProcessorName,
   storeProcessorLine,
@@ -109,5 +110,21 @@ describe("in-app purchase processors (D-120)", () => {
     expect(storeProcessorLine({ iap: { fit_3m: "3m" } })).toMatch(/RevenueCat/);
     // The empty line is dropped from the policy's list, like the AI line without AI.
     expect(fillTemplate("a\n{{storeProcessor}}\nb\n", { storeProcessor: "" })).toBe("a\nb\n");
+  });
+});
+
+describe("legal conditional blocks (D-161)", () => {
+  const text =
+    "a\n<!-- if:trial -->\nT\n<!-- else -->\nN\n<!-- endif -->\n\n<!-- if:draft -->\n> D\n<!-- endif -->\n\nb\n";
+  it("keeps the branch that matches the product", () => {
+    expect(legalBlocks(text, { trial: true, draft: true })).toBe("a\nT\n\n> D\n\nb\n");
+    expect(legalBlocks(text, { trial: false, draft: false })).toBe("a\nN\n\n\nb\n");
+  });
+  it("the template's syarat has both trial branches and the draft note in blocks", () => {
+    const syarat = readFileSync(new URL("../src/content/legal/syarat.md", import.meta.url), "utf8");
+    expect(legalBlocks(syarat, { trial: false, draft: false })).not.toMatch(/\{\{trialDays\}\}|Dokumen ini adalah/);
+    expect(legalBlocks(syarat, { trial: true, draft: true })).toMatch(
+      /\{\{trialDays\}\}[\s\S]*Dokumen ini adalah|Dokumen ini adalah[\s\S]*\{\{trialDays\}\}/,
+    );
   });
 });
