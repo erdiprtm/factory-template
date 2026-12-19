@@ -12,7 +12,8 @@
 //
 // Usage: node scripts/first-paint.mjs [distDir]   (default apps/app/dist)
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { escapeHtml } from "./gen-theme.mjs";
@@ -21,6 +22,17 @@ const APP_FONTS = fileURLToPath(new URL("../apps/app/assets/fonts/", import.meta
 const SITE_FONTS = fileURLToPath(new URL("../apps/site/public/fonts/", import.meta.url));
 const ROOT_SPLASH = /<div id="root"><div id="splash"[^>]*>[\s\S]*?<\/div><\/div>/g;
 const PATH = /^\/[a-z0-9-]+(\/[a-z0-9-]+)*$/;
+
+/**
+ * The button's script (D-165), served as a file (CSP script-src 'self', no inline scripts). It
+ * remembers the first tap for the app (core/first-paint-tap.web.ts) and shows core's "Memuat…".
+ */
+export const TAP_SCRIPT =
+  '(function(){var b=document.getElementById("first-paint-cta");if(!b)return;b.addEventListener("click",function(){' +
+  'if(window.__firstPaintTap)return;window.__firstPaintTap={id:b.getAttribute("data-tap"),at:Date.now()};' +
+  'b.setAttribute("aria-busy","true");var t=b.getAttribute("data-busy"),s=b.firstChild;if(t&&s)s.textContent=t;});})();\n';
+export const tapScriptFile = () =>
+  `first-paint-tap.${createHash("sha256").update(TAP_SCRIPT).digest("hex").slice(0, 12)}.js`;
 
 /** The served file for a route: "/cek-level" → "cek-level.html". */
 export const firstPaintFile = (path) => `${path.slice(1)}.html`;
@@ -55,8 +67,10 @@ export function checkFirstPaints(entries, messages) {
       problems.push(`${e.path}: a path is lowercase segments like "/cek-level" (not "/", which the Worker answers)`);
     if (seen.has(e.path)) problems.push(`${e.path}: listed twice`);
     seen.add(e.path);
-    for (const key of [e.title, e.body].filter((k) => k !== undefined))
+    for (const key of [e.title, e.body, e.cta?.label].filter((k) => k !== undefined))
       if (typeof messages[key] !== "string") problems.push(`${e.path}: no message "${key}" in features/messages.ts`);
+    if (e.image && !/^[a-z0-9_/-]+\.(webp|png|jpe?g|avif)$/i.test(e.image.asset ?? ""))
+      problems.push(`${e.path}: image.asset is a file under apps/app/assets, like "lanyard/hero.webp"`);
   }
   if (problems.length) throw new Error(`features/first-paint.ts:\n- ${problems.join("\n- ")}`);
 }
@@ -65,7 +79,7 @@ export function checkFirstPaints(entries, messages) {
  * The #root markup and its style for one route. Defaults use :where() (no specificity), so the
  * product's Tailwind classes always win over them.
  */
-export function renderFirstPaint(entry, messages, product, faces = []) {
+export function renderFirstPaint(entry, messages, product, faces = [], extras = {}) {
   const { light, dark } = product.brand.tokens.colors;
   const cls = (k) => (entry.className?.[k] ? ` class="${escapeHtml(entry.className[k])}"` : "");
   const sys = 'system-ui,"Segoe UI",Roboto,sans-serif';
@@ -87,9 +101,62 @@ export function renderFirstPaint(entry, messages, product, faces = []) {
     `:where(#first-paint h1){font:800 32px/1.2 ${sys}}${darkCss}${faces.map(fontFace).join("")}</style>`;
   const body = entry.body ? `<p${cls("body")}>${escapeHtml(messages[entry.body])}</p>` : "";
   const root =
-    `<div id="root"><div id="first-paint" aria-busy="true"><div${cls("screen")}><div${cls("block")}>` +
-    `<h1${cls("title")}>${escapeHtml(messages[entry.title])}</h1>${body}</div></div></div></div>`;
-  return { style, root };
+    `<div id="root"><div id="first-paint"${cls("page")} aria-busy="true"><div${cls("screen")}><div${cls("block")}>` +
+    `<h1${cls("title")}>${escapeHtml(messages[entry.title])}</h1>${body}</div>${imageHtml(entry, extras)}</div>` +
+    `${ctaHtml(entry, messages, product, extras)}</div></div>`;
+  return { style: entry.cta || entry.image ? style.replace("</style>", `${EXTRA_CSS}</style>`) : style, root };
+}
+
+// D-165: a button that looks like a button before the app's CSS reset, its pressed state, and links.
+const EXTRA_CSS =
+  "#first-paint button{display:flex;flex-direction:column;border:0;margin:0;font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}" +
+  ":where(#first-paint button){font-weight:700}" +
+  '#first-paint button[aria-busy="true"]{opacity:.7}#first-paint a{color:inherit;text-decoration:underline}';
+
+const attr = (name, value) => (value ? ` ${name}="${escapeHtml(value)}"` : "");
+
+/** The photo (D-165): an area that takes the space, a frame inside it, the image covering the frame. */
+function imageHtml(entry, { assetUrl = (a) => `/assets/assets/${a}` } = {}) {
+  const img = entry.image;
+  if (!img) return "";
+  const pos = img.position ? `;object-position:${img.position}` : "";
+  return (
+    `<div${attr("class", img.className?.area)} style="position:relative"><div${attr("class", img.className?.box)} style="overflow:hidden">` +
+    `<img src="${escapeHtml(assetUrl(img.asset))}" alt="" fetchpriority="high" decoding="async" style="display:block;width:100%;height:100%;object-fit:cover${pos}"></div></div>`
+  );
+}
+
+/**
+ * The main button (D-165) and, with `clickwrap`, core's consent line under it with both links
+ * (the same words and documents as core's ClickwrapLine).
+ */
+function ctaHtml(entry, messages, product, { core = {}, legal = {} } = {}) {
+  const cta = entry.cta;
+  if (!cta) return "";
+  const c = cta.className ?? {};
+  let note = "";
+  if (cta.clickwrap && core["consent.clickwrap"]) {
+    const link = (href, key) =>
+      `<a href="${escapeHtml(href ?? "#")}" target="_blank" rel="noopener">${escapeHtml(core[key] ?? "")}</a>`;
+    const html = core["consent.clickwrap"]
+      .replaceAll("{name}", product.name)
+      .split(/(\{terms\}|\{privacy\})/)
+      .map((p) =>
+        p === "{terms}"
+          ? link(legal.terms, "consent.clickwrapTerms")
+          : p === "{privacy}"
+            ? link(legal.privacy, "consent.clickwrapPrivacy")
+            : escapeHtml(p),
+      )
+      .join("");
+    note = `<p${attr("class", c.note)}>${html}</p>`;
+  }
+  return (
+    `<div${attr("class", c.footer)}><button id="first-paint-cta" type="button"${attr("class", c.button)}` +
+    `${attr("data-tap", entry.path)}${attr("data-busy", core["common.loading"])}>` +
+    `<span${attr("class", c.text)}>${escapeHtml(messages[cta.label])}</span></button>${note}</div>` +
+    `<script src="/${tapScriptFile()}" defer></script>`
+  );
 }
 
 /**
@@ -106,22 +173,32 @@ const fontFace = (f) =>
   `@font-face{font-family:"${f.key}";src:url(data:font/${f.ext};base64,${f.bytes.toString("base64")}) format("${FORMAT[f.ext]}");font-display:block}`;
 
 /** index.html with the route's first paint in place of the splash. */
-export function firstPaintHtml(indexHtml, entry, messages, product, faces = []) {
+export function firstPaintHtml(indexHtml, entry, messages, product, faces = [], extras = {}) {
   const found = indexHtml.match(ROOT_SPLASH) ?? [];
   if (found.length !== 1) throw new Error("index.html has no single D-146 splash in #root (run: pnpm theme)");
-  const { style, root } = renderFirstPaint(entry, messages, product, faces);
+  const { style, root } = renderFirstPaint(entry, messages, product, faces, extras);
   return indexHtml.replace(ROOT_SPLASH, () => `${style}\n    ${root}`);
 }
 
 /** Every route's file: { "cek-level.html": html }. Refuses a path that is a file already. */
-export function buildFirstPaints({ indexHtml, entries, messages, product, exists = () => false, faces = () => [] }) {
+export function buildFirstPaints({
+  indexHtml,
+  entries,
+  messages,
+  product,
+  exists = () => false,
+  faces = () => [],
+  extras = {},
+}) {
   checkFirstPaints(entries, messages);
   const out = {};
   for (const e of entries) {
     const file = firstPaintFile(e.path);
     if (exists(file)) throw new Error(`features/first-paint.ts: ${e.path} would replace dist/${file}`);
-    out[file] = firstPaintHtml(indexHtml, e, messages, product, faces(e));
+    out[file] = firstPaintHtml(indexHtml, e, messages, product, faces(e), extras);
   }
+  // The button's script, once for every route that has one (D-165).
+  if (entries.some((e) => e.cta)) out[tapScriptFile()] = TAP_SCRIPT;
   return out;
 }
 
@@ -142,15 +219,43 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
       if (!existsSync(src)) return [];
       return [{ key, ext: src.split(".").pop(), bytes: readFileSync(src) }];
     });
+  const locale = product.locale.default;
+  // Literal paths: a template-string import makes Vite (the tests) inject a helper above the shebang.
+  const core =
+    locale === "en"
+      ? (await import("../apps/app/src/core/i18n/en.ts")).en
+      : (await import("../apps/app/src/core/i18n/id.ts")).id;
+  // Where core's consent line links (core/auth/legal-links.ts, D-074): own domain, factory.json, local.
+  const registry = JSON.parse(readFileSync(new URL("../factory.json", import.meta.url), "utf8"));
+  const site =
+    (product.domain?.site ? `https://${product.domain.site}` : null) ??
+    registry.products?.find((p) => p.slug === product.slug)?.urls?.site ??
+    "http://localhost:4321";
+  // The exported photo's hashed URL (assets/assets/<dir>/<name>.<hash>.<ext>); a missing one fails the build.
+  const assetUrl = (asset) => {
+    const dir = dirname(asset) === "." ? "" : dirname(asset);
+    const base = asset.split("/").pop();
+    const [name, ext] = [base.replace(/\.[^.]+$/, ""), base.split(".").pop()];
+    const folder = join(dist, "assets", "assets", dir);
+    const hit =
+      existsSync(folder) &&
+      readdirSync(folder).find((f) => f === base || new RegExp(`^${name}\\.[0-9a-f]+\\.${ext}$`).test(f));
+    if (!hit)
+      throw new Error(`features/first-paint.ts: image ${asset} is not in the export (is it imported by the app?)`);
+    return `/assets/assets/${dir ? `${dir}/` : ""}${hit}`;
+  };
   const files = buildFirstPaints({
     indexHtml,
     faces,
+    extras: { core, legal: { terms: `${site}/syarat/`, privacy: `${site}/privasi/` }, assetUrl },
     entries: firstPaints,
     messages: featureMessages[product.locale.default],
     product,
     // A file from an earlier build of this script may stay; anything else at that path is refused.
     exists: (file) =>
-      existsSync(join(dist, file)) && !readFileSync(join(dist, file), "utf8").includes('id="first-paint"'),
+      file.endsWith(".html") &&
+      existsSync(join(dist, file)) &&
+      !readFileSync(join(dist, file), "utf8").includes('id="first-paint"'),
   });
   for (const [file, html] of Object.entries(files)) {
     mkdirSync(dirname(join(dist, file)), { recursive: true });

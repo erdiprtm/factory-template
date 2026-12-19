@@ -3,14 +3,22 @@ import { describe, expect, it } from "vitest";
 import { firstPaints } from "../apps/app/src/features/first-paint.ts";
 import { featureMessages } from "../apps/app/src/features/messages.ts";
 import product from "../product.config.ts";
-import { buildFirstPaints, checkFirstPaints, facesFor, firstPaintFile, firstPaintHtml } from "./first-paint.mjs";
+import {
+  buildFirstPaints,
+  checkFirstPaints,
+  facesFor,
+  firstPaintFile,
+  firstPaintHtml,
+  TAP_SCRIPT,
+  tapScriptFile,
+} from "./first-paint.mjs";
 import { renderIndexHtml } from "./gen-theme.mjs";
 
 // D-156: static first paints for public routes. Built from the template's own index.html and a
 // stand-in message catalog, so it holds in every product repo whatever its list says.
 const scripts = '<script src="/_expo/static/js/web/entry-abc.js" defer></script>';
 const indexHtml = renderIndexHtml(product).replace("</body>", `${scripts}\n</body>`);
-const messages = { "x.title": 'Cek <Peluang> & "Lolos"', "x.body": "8 soal, 5 menit." };
+const messages = { "x.title": 'Cek <Peluang> & "Lolos"', "x.body": "8 soal, 5 menit.", "x.cta": "Mulai →" };
 const entry = {
   path: "/cek-level",
   title: "x.title",
@@ -75,6 +83,77 @@ describe("first paint (D-156)", () => {
     expect(firstPaintHtml(indexHtml, entry, messages, product)).not.toContain("@font-face");
   });
 
+  it("a photo and a main button that works before the bundle (D-165)", () => {
+    const withCta = {
+      ...entry,
+      className: { ...entry.className, page: "bg-primary" },
+      image: {
+        asset: "lanyard/hero.webp",
+        position: "50% 20%",
+        className: { area: "flex-1", box: "absolute inset-0" },
+      },
+      cta: {
+        label: "x.cta",
+        clickwrap: true,
+        className: { footer: "bg-card", button: "rounded-full", text: "font-sans-700", note: "text-center" },
+      },
+    };
+    const core = {
+      "common.loading": "Memuat…",
+      "consent.clickwrap": "Dengan lanjut, kamu setuju {terms} & {privacy} {name}.",
+      "consent.clickwrapTerms": "Syarat",
+      "consent.clickwrapPrivacy": "Privasi",
+    };
+    const html = firstPaintHtml(indexHtml, withCta, messages, product, [], {
+      core,
+      legal: { terms: "https://x.test/syarat/", privacy: "https://x.test/privasi/" },
+      assetUrl: (a) => `/assets/assets/${a.replace(".webp", ".abc123.webp")}`,
+    });
+    expect(html).toContain('<div id="first-paint" class="bg-primary" aria-busy="true">');
+    expect(html).toContain('<img src="/assets/assets/lanyard/hero.abc123.webp" alt="" fetchpriority="high"');
+    expect(html).toContain("object-position:50% 20%");
+    expect(html).toContain(
+      '<button id="first-paint-cta" type="button" class="rounded-full" data-tap="/cek-level" data-busy="Memuat…"><span class="font-sans-700">Mulai →</span></button>',
+    );
+    expect(html).toContain(
+      `<p class="text-center">Dengan lanjut, kamu setuju <a href="https://x.test/syarat/" target="_blank" rel="noopener">Syarat</a> &amp; <a href="https://x.test/privasi/" target="_blank" rel="noopener">Privasi</a> ${product.name}.</p>`,
+    );
+    // The script is a file (CSP script-src 'self'), deferred, before the bundle in document order.
+    const tag = `<script src="/${tapScriptFile()}" defer></script>`;
+    expect(html.indexOf(tag)).toBeGreaterThan(html.indexOf("first-paint-cta"));
+    expect(html.indexOf(tag)).toBeLessThan(html.indexOf(scripts));
+    expect(html.split("</head>")[0]).toBe(indexHtml.split("</head>")[0]);
+    const built = buildFirstPaints({ indexHtml, entries: [withCta], messages, product });
+    expect(built[tapScriptFile()]).toBe(TAP_SCRIPT);
+    expect(Object.keys(buildFirstPaints({ indexHtml, entries: [entry], messages, product }))).toEqual([
+      "cek-level.html",
+    ]);
+  });
+
+  it("the button's script marks the first tap for the app and shows the busy label", () => {
+    const attrs = { "data-tap": "/cek-level", "data-busy": "Memuat…" };
+    let onClick = () => {};
+    const button = {
+      firstChild: { textContent: "Mulai" },
+      getAttribute: (k) => attrs[k] ?? null,
+      setAttribute: (k, v) => {
+        attrs[k] = v;
+      },
+      addEventListener: (_type, fn) => {
+        onClick = fn;
+      },
+    };
+    const win = {};
+    new Function("document", "window", TAP_SCRIPT)({ getElementById: () => button }, win);
+    onClick();
+    const first = win.__firstPaintTap;
+    onClick();
+    expect(first).toMatchObject({ id: "/cek-level" });
+    expect(win.__firstPaintTap).toBe(first);
+    expect(attrs["aria-busy"]).toBe("true");
+    expect(button.firstChild.textContent).toBe("Memuat…");
+  });
+
   it("serves /<path> from <path>.html", () => {
     expect(firstPaintFile("/cek-level")).toBe("cek-level.html");
     expect(firstPaintFile("/a/b")).toBe("a/b.html");
@@ -86,6 +165,7 @@ describe("first paint (D-156)", () => {
       { path: "/Cek", title: "x.title" },
       { path: "/ok", title: "missing.key" },
       { path: "/ok", title: "x.title", body: "nope" },
+      { path: "/img", title: "x.title", image: { asset: "../secret.txt" }, cta: { label: "no.cta" } },
     ];
     let error = "";
     try {
@@ -98,6 +178,8 @@ describe("first paint (D-156)", () => {
     expect(error).toContain('- /ok: no message "missing.key"');
     expect(error).toContain("- /ok: listed twice");
     expect(error).toContain('- /ok: no message "nope"');
+    expect(error).toContain('- /img: no message "no.cta"');
+    expect(error).toContain("- /img: image.asset is a file under apps/app/assets");
     expect(() => checkFirstPaints([entry], messages)).not.toThrow();
   });
 
