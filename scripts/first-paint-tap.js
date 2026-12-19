@@ -7,7 +7,8 @@
 // - with data-beacon, sends one event first-party right away, so a tap followed by leaving still
 //   counts. It carries the device's first touch, made exactly as core/attribution.web.ts makes it
 //   (resolveTouch in @factory/core/attribution/touch) and stored where the app reads it, so the app
-//   later keeps the same anonId and ad tags.
+//   later keeps the same anonId and ad tags;
+// - with data-touch-body, reports each kind of touch on the static page once (D-166).
 (() => {
   const b = document.getElementById("first-paint-cta");
   if (!b) return;
@@ -52,12 +53,11 @@
     return t;
   }
 
-  function send() {
+  function send(body) {
     const url = b.getAttribute("data-beacon");
     if (!url) return;
     const t = touch();
     if (!t) return;
-    const body = JSON.parse(b.getAttribute("data-beacon-body") || "{}");
     body.anonId = t.anonId;
     body.utm_source = t.utm_source;
     body.utm_campaign = t.utm_campaign;
@@ -83,7 +83,37 @@
       if (label && b.firstChild) b.firstChild.textContent = label;
     }
     try {
-      send();
+      send(JSON.parse(b.getAttribute("data-beacon-body") || "{}"));
     } catch (_e) {}
   });
+
+  // With data-touch-body: each kind of touch on this static page, once (D-166): what was touched
+  // (cta = this button, link, photo, other) and how (tap, scroll, key), as detail
+  // "<data-touch-prefix>-<what>-<how>". It stops once the app has replaced the page.
+  const touchBody = b.getAttribute("data-touch-body");
+  if (!touchBody) return;
+  const seen = {};
+  const kinds = { pointerdown: "tap", touchstart: "tap", wheel: "scroll", scroll: "scroll", keydown: "key" };
+  function what(el) {
+    if (!el || !el.closest) return "other";
+    if (el.closest("#first-paint-cta")) return "cta";
+    if (el.closest("a")) return "link";
+    if (el.closest("#first-paint img, #first-paint-photo")) return "photo";
+    return "other";
+  }
+  function onTouch(e) {
+    if (!document.getElementById("first-paint")) {
+      for (const k in kinds) window.removeEventListener(k, onTouch, true);
+      return;
+    }
+    const detail = `${b.getAttribute("data-touch-prefix") || "touch"}-${what(e.target)}-${kinds[e.type]}`;
+    if (seen[detail]) return;
+    seen[detail] = true;
+    try {
+      const body = JSON.parse(touchBody);
+      body.detail = detail;
+      send(body);
+    } catch (_e) {}
+  }
+  for (const k in kinds) window.addEventListener(k, onTouch, { capture: true, passive: true });
 })();
