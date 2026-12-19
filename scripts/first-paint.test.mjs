@@ -148,10 +148,18 @@ describe("first paint (D-156)", () => {
     const noteEl = { textContent: "Dengan lanjut…", offsetHeight: 40, style: {} };
     const store = new Map(stored ? [["factory.touch", JSON.stringify(stored)]] : []);
     const beacons = [];
-    const win = {};
+    const listeners = new Map();
+    const page = { replaced: false };
+    const win = {
+      addEventListener: (k, fn) => listeners.set(k, fn),
+      removeEventListener: (k) => listeners.delete(k),
+    };
     const url = new URL(href);
     new Function("document", "window", "localStorage", "location", "navigator", "crypto", "fetch", TAP_SCRIPT)(
-      { getElementById: (id) => (id === "first-paint-cta" ? button : note ? noteEl : null) },
+      {
+        getElementById: (id) =>
+          id === "first-paint-cta" ? button : id === "first-paint" ? (page.replaced ? null : {}) : note ? noteEl : null,
+      },
       win,
       { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) },
       { search: url.search, pathname: url.pathname },
@@ -159,7 +167,8 @@ describe("first paint (D-156)", () => {
       crypto,
       () => Promise.resolve(),
     );
-    return { tap: () => onClick(), win, attrs: a, button, noteEl, store, beacons };
+    const fire = (type, closest = () => null) => listeners.get(type)?.({ type, target: { closest } });
+    return { tap: () => onClick(), fire, listeners, page, win, attrs: a, button, noteEl, store, beacons };
   }
   const bodies = async (beacons) =>
     Promise.all(beacons.map(async (x) => ({ u: x.u, ...JSON.parse(await x.blob.text()) })));
@@ -180,6 +189,37 @@ describe("first paint (D-156)", () => {
     expect(story.button.firstChild.textContent).toBe("Mulai");
     expect(story.noteEl.textContent).toBe("Lolo lagi nyiapin kartumu…");
     expect(story.noteEl.style.minHeight).toBe("40px");
+  });
+
+  it("reports each kind of touch on the static page once, until the app replaces it (D-166)", async () => {
+    const attrs = {
+      "data-beacon": "/api/x/event",
+      "data-beacon-body": '{"event":"gas"}',
+      "data-touch-body": '{"event":"step"}',
+      "data-touch-prefix": "touch-s",
+    };
+    const t = runTap({ href: "https://x.test/cek-level?utm_content=ad4", attrs });
+    // closest(): matches when the selector list names this element's selector.
+    const on = (sel) => (q) => (q.split(",").some((x) => x.trim() === sel) ? {} : null);
+    t.fire("scroll");
+    t.fire("touchstart", on("#first-paint-cta"));
+    t.fire("pointerdown", on("#first-paint-cta")); // the same tap: one event
+    t.fire("pointerdown", on("#first-paint img"));
+    t.fire("pointerdown", on("a"));
+    t.page.replaced = true;
+    t.fire("pointerdown"); // the app's page now: nothing, and the listeners go
+    const got = await bodies(t.beacons);
+    expect(got.map((b) => `${b.event}:${b.detail}`)).toEqual([
+      "step:touch-s-other-scroll",
+      "step:touch-s-cta-tap",
+      "step:touch-s-photo-tap",
+      "step:touch-s-link-tap",
+    ]);
+    expect(new Set(got.map((b) => b.anonId)).size).toBe(1);
+    expect(got[0].utm_content).toBe("ad4");
+    expect(t.listeners.size).toBe(0);
+    // Without data-touch-body: no listeners at all.
+    expect(runTap({ attrs: { "data-beacon": "/api/x/event" } }).listeners.size).toBe(0);
   });
 
   it("the tap's beacon carries the first touch core would make, stored for the app", async () => {
@@ -244,6 +284,11 @@ describe("first paint (D-156)", () => {
         title: "x.title",
         cta: { label: "x.cta", busyNote: "no.busy", beacon: { url: "https://evil.test/x" } },
       },
+      {
+        path: "/t",
+        title: "x.title",
+        cta: { label: "x.cta", beacon: { url: "/api/x", touch: { detailPrefix: "Bad Prefix" } } },
+      },
     ];
     let error = "";
     try {
@@ -260,6 +305,7 @@ describe("first paint (D-156)", () => {
     expect(error).toContain("- /img: image.asset is a file under apps/app/assets");
     expect(error).toContain('- /b: no message "no.busy"');
     expect(error).toContain("- /b: cta.beacon.url is one of this app's own /api/ paths");
+    expect(error).toContain("- /t: cta.beacon.touch.detailPrefix is up to 16 of a-z 0-9 _ -");
     expect(() => checkFirstPaints([entry], messages)).not.toThrow();
   });
 

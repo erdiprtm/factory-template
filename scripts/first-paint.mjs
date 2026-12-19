@@ -65,6 +65,8 @@ export function checkFirstPaints(entries, messages) {
       if (typeof messages[key] !== "string") problems.push(`${e.path}: no message "${key}" in features/messages.ts`);
     if (e.cta?.busyNote !== undefined && typeof messages[e.cta.busyNote] !== "string")
       problems.push(`${e.path}: no message "${e.cta.busyNote}" in features/messages.ts`);
+    if (e.cta?.beacon?.touch && !/^[a-z0-9_-]{1,16}$/.test(e.cta.beacon.touch.detailPrefix ?? ""))
+      problems.push(`${e.path}: cta.beacon.touch.detailPrefix is up to 16 of a-z 0-9 _ -`);
     if (e.cta?.beacon && !/^\/api\/[a-z0-9/_-]+$/.test(e.cta.beacon.url ?? ""))
       problems.push(`${e.path}: cta.beacon.url is one of this app's own /api/ paths`);
     if (e.image && !/^[a-z0-9_/-]+\.(webp|png|jpe?g|avif)$/i.test(e.image.asset ?? ""))
@@ -127,7 +129,7 @@ function imageHtml(entry, { assetUrl = (a) => `/assets/assets/${a}` } = {}) {
   if (!img) return "";
   const pos = img.position ? `;object-position:${img.position}` : "";
   return (
-    `<div${attr("class", img.className?.area)} style="position:relative"><div${attr("class", img.className?.box)} style="overflow:hidden">` +
+    `<div${attr("class", img.className?.area)} style="position:relative"><div id="first-paint-photo"${attr("class", img.className?.box)} style="overflow:hidden">` +
     `<img src="${escapeHtml(assetUrl(img.asset))}" alt="" fetchpriority="high" decoding="async" style="display:block;width:100%;height:100%;object-fit:cover${pos}"></div></div>`
   );
 }
@@ -162,7 +164,9 @@ function ctaHtml(entry, messages, product, { core = {}, legal = {} } = {}) {
     `<div${attr("class", c.footer)}><button id="first-paint-cta" type="button"${attr("class", c.button)}` +
     `${attr("data-tap", entry.path)}${attr("data-busy", core["common.loading"])}` +
     `${attr("data-busy-note", cta.busyNote ? messages[cta.busyNote] : "")}` +
-    `${attr("data-beacon", cta.beacon?.url)}${attr("data-beacon-body", cta.beacon ? JSON.stringify(cta.beacon.body ?? {}) : "")}>` +
+    `${attr("data-beacon", cta.beacon?.url)}${attr("data-beacon-body", cta.beacon ? JSON.stringify(cta.beacon.body ?? {}) : "")}` +
+    `${attr("data-touch-body", cta.beacon?.touch ? JSON.stringify(cta.beacon.touch.body ?? {}) : "")}` +
+    `${attr("data-touch-prefix", cta.beacon?.touch?.detailPrefix)}>` +
     `<span${attr("class", c.text)}>${escapeHtml(messages[cta.label])}</span></button>${noteHtml}</div>` +
     `<script src="/${tapScriptFile()}" defer></script>`
   );

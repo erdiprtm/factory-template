@@ -46,7 +46,15 @@ export type FirstPaint = {
     label: FirstPaintKey;
     clickwrap?: boolean;
     busyNote?: FirstPaintKey;
-    beacon?: { url: `/api/${string}`; body?: Record<string, string> };
+    beacon?: {
+      url: `/api/${string}`;
+      body?: Record<string, string>;
+      /**
+       * Also report each kind of touch on the static page once (D-166), to the same url: `body` plus
+       * the first touch and detail "<detailPrefix>-<cta|link|photo|other>-<tap|scroll|key>".
+       */
+      touch?: { body?: Record<string, string>; detailPrefix: string };
+    };
     className?: { footer?: string; button?: string; text?: string; note?: string };
   };
 };

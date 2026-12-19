@@ -4,6 +4,8 @@ Progress log, newest entry on top.
 
 ---
 
+## 2026-12-20: First paint can report touches before the app loads (D-166)
+- `cta.beacon.touch`: each kind of touch on the static page (button, link, photo, other; tap, scroll, key) is sent once with the same anonId the app will use.
 ## 2026-12-19: First paint with a photo and a working button (D-165)
 - A route's static first paint may show its photo and main button (with the clickwrap line); a tap before the bundle runs is carried out when the screen renders (`takeFirstPaintTap`).
 ## 2026-12-19: Clickwrap consent (D-164)
