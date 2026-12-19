@@ -277,6 +277,10 @@ describe("first paint (D-156)", () => {
       messages: featureMessages[product.locale.default],
       product,
     });
-    expect(Object.keys(built)).toEqual(firstPaints.map((e) => firstPaintFile(e.path)));
+    // Plus the button's script when an entry has a button (D-165).
+    expect(Object.keys(built)).toEqual([
+      ...firstPaints.map((e) => firstPaintFile(e.path)),
+      ...(firstPaints.some((e) => e.cta) ? [tapScriptFile()] : []),
+    ]);
   });
 });
