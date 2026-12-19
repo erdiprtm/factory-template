@@ -2,8 +2,9 @@
 // its own in src/features/first-paint.ts. `pnpm build` (scripts/first-paint.mjs) writes each one as
 // dist/<path>.html: the app's index.html with the route's real heading and intro inside #root, so a
 // phone sees them (and Lighthouse counts them as the largest paint) before the bundle runs. React
-// replaces #root's children on its first render, as with the D-146 splash. Web only: native never
-// reads this file, and no app code imports it.
+// replaces #root's children on its first render, as with the D-146 splash. A route may also show its
+// photo and a main button that works before the bundle (D-165). Web only: native never reads this
+// file, and no app code imports it.
 import type { FeatureMessages } from "../features/messages";
 
 /** A product message key (src/features/messages.ts), shown in the default locale. */
@@ -23,5 +24,29 @@ export type FirstPaint = {
    * brand background in the system font. A bundled font the title or line uses (font-heading-800)
    * is inlined into this page (D-157), so the heading paints once at the size the real one will have.
    */
-  className?: { screen?: string; block?: string; title?: string; body?: string };
+  className?: { page?: string; screen?: string; block?: string; title?: string; body?: string };
+  /**
+   * A photo under the heading (D-165), from apps/app/assets ("lanyard/hero.webp"), served at the
+   * exported asset's URL. `area` is the box that takes the space (e.g. "min-h-0 flex-1"), `box` the
+   * photo's frame inside it (rounded, absolute…); the image covers the frame at `position`.
+   */
+  image?: { asset: string; position?: string; className?: { area?: string; box?: string } };
+  /**
+   * The screen's main button (D-165), at the bottom like the real one, tappable before the bundle
+   * runs: a tiny script (first-paint-tap.<hash>.js, CSP 'self') marks the tap and shows it pressed
+   * with a spinner, and the screen calls `takeFirstPaintTap(path)` (core/first-paint-tap) when it
+   * renders to carry it out. `clickwrap` puts core's consent line (D-164) under it, so the tap agrees
+   * as the real button would. `busyNote` replaces that line after the tap (else the button reads
+   * core's "Memuat…"). `beacon` sends one event at the tap, before the app loads, to one of this
+   * app's own /api/ paths: `body` plus the device's first touch (anonId, utm_source, utm_campaign,
+   * utm_content), which the script creates as core/attribution does when the device has none, so the
+   * app keeps it. Classes: `footer` the bar around it, `button`, `text`, `note`.
+   */
+  cta?: {
+    label: FirstPaintKey;
+    clickwrap?: boolean;
+    busyNote?: FirstPaintKey;
+    beacon?: { url: `/api/${string}`; body?: Record<string, string> };
+    className?: { footer?: string; button?: string; text?: string; note?: string };
+  };
 };

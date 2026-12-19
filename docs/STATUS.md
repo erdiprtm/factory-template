@@ -4,6 +4,8 @@ Progress log, newest entry on top.
 
 ---
 
+## 2026-12-19: First paint with a photo and a working button (D-165)
+- A route's static first paint may show its photo and main button (with the clickwrap line); a tap before the bundle runs is carried out when the screen renders (`takeFirstPaintTap`).
 ## 2026-12-19: Clickwrap consent (D-164)
 - `legal.consentStyle: "clickwrap"`: no checkbox; a line under the main button links Syarat & Privasi, and pressing it records the consents. Refused with health data (`sensitiveDataConsent`).
 ## 2026-12-19: Guest checkout consents and Google in in-app browsers (D-162, D-163)

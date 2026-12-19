@@ -1,0 +1,89 @@
+// TEMPLATE-OWNED (D-165): the script of a static first paint's main button. scripts/first-paint.mjs
+// copies it to dist/first-paint-tap.<hash>.js (CSP script-src 'self', no inline scripts); it runs
+// deferred, before the app's bundle. Plain ES2015, no build step, for old in-app browsers. On the first tap it:
+// - leaves the tap on window for the app (core/first-paint-tap.web.ts takes it when the screen renders);
+// - shows the pressed state: the busy line (data-busy-note) in place of the line under the button,
+//   or core's "Memuat…" on the button; CSS adds the spinner;
+// - with data-beacon, sends one event first-party right away, so a tap followed by leaving still
+//   counts. It carries the device's first touch, made exactly as core/attribution.web.ts makes it
+//   (resolveTouch in @factory/core/attribution/touch) and stored where the app reads it, so the app
+//   later keeps the same anonId and ad tags.
+(() => {
+  const b = document.getElementById("first-paint-cta");
+  if (!b) return;
+  const ID = /^[A-Za-z0-9_-]{16,64}$/;
+  const MAX = { utm_source: 100, utm_medium: 100, utm_campaign: 200, utm_content: 200, fbclid: 500 };
+
+  function newId() {
+    if (crypto.randomUUID) return crypto.randomUUID().replace(/-/g, "");
+    const a = new Uint8Array(16);
+    crypto.getRandomValues(a);
+    return Array.prototype.map.call(a, (x) => (x + 256).toString(16).slice(1)).join("");
+  }
+
+  // The stored touch wins (first touch). Otherwise the anonId handed over from the site (aid, fst)
+  // or a new one, with this URL's tags. null for sign-in's in-app escape link (hx, D-121): the app
+  // adopts the touch that link carries, so nothing is written or sent here.
+  function touch() {
+    let t = null;
+    try {
+      t = JSON.parse(localStorage.getItem("factory.touch") || "null");
+    } catch (_e) {}
+    if (t && ID.test(t.anonId) && typeof t.firstSeenAt === "number") return t;
+    const q = new URLSearchParams(location.search);
+    if (q.get("hx")) return null;
+    const aid = q.get("aid") || "";
+    const fst = Number(q.get("fst"));
+    const now = Date.now();
+    const handed = ID.test(aid);
+    t = {
+      anonId: handed ? aid : newId(),
+      firstSeenAt: handed && Math.floor(fst) === fst && fst > 0 && fst <= now ? fst : now,
+      landingPath: location.pathname.slice(0, 300),
+    };
+    for (const k in MAX) {
+      // biome-ignore lint/suspicious/noControlCharactersInRegex: stripping control characters, as core does
+      const v = (q.get(k) || "").replace(/[\u0000-\u001f\u007f]/g, "").trim();
+      if (v && v.length <= MAX[k]) t[k] = v;
+    }
+    try {
+      localStorage.setItem("factory.touch", JSON.stringify(t));
+    } catch (_e) {}
+    return t;
+  }
+
+  function send() {
+    const url = b.getAttribute("data-beacon");
+    if (!url) return;
+    const t = touch();
+    if (!t) return;
+    const body = JSON.parse(b.getAttribute("data-beacon-body") || "{}");
+    body.anonId = t.anonId;
+    body.utm_source = t.utm_source;
+    body.utm_campaign = t.utm_campaign;
+    body.utm_content = t.utm_content;
+    const data = JSON.stringify(body);
+    if (navigator.sendBeacon?.(url, new Blob([data], { type: "text/plain" }))) return;
+    fetch(url, { method: "POST", body: data, keepalive: true, headers: { "content-type": "text/plain" } }).catch(
+      () => {},
+    );
+  }
+
+  b.addEventListener("click", () => {
+    if (window.__firstPaintTap) return;
+    window.__firstPaintTap = { id: b.getAttribute("data-tap"), at: Date.now() };
+    b.setAttribute("aria-busy", "true");
+    const note = document.getElementById("first-paint-note");
+    const busyNote = b.getAttribute("data-busy-note");
+    if (busyNote && note) {
+      note.style.minHeight = `${note.offsetHeight}px`;
+      note.textContent = busyNote;
+    } else {
+      const label = b.getAttribute("data-busy");
+      if (label && b.firstChild) b.firstChild.textContent = label;
+    }
+    try {
+      send();
+    } catch (_e) {}
+  });
+})();

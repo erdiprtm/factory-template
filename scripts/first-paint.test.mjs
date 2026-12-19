@@ -2,15 +2,24 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { firstPaints } from "../apps/app/src/features/first-paint.ts";
 import { featureMessages } from "../apps/app/src/features/messages.ts";
+import { isAnonId, parseTouch, resolveTouch } from "../packages/core/src/attribution/touch.ts";
 import product from "../product.config.ts";
-import { buildFirstPaints, checkFirstPaints, facesFor, firstPaintFile, firstPaintHtml } from "./first-paint.mjs";
+import {
+  buildFirstPaints,
+  checkFirstPaints,
+  facesFor,
+  firstPaintFile,
+  firstPaintHtml,
+  TAP_SCRIPT,
+  tapScriptFile,
+} from "./first-paint.mjs";
 import { renderIndexHtml } from "./gen-theme.mjs";
 
 // D-156: static first paints for public routes. Built from the template's own index.html and a
 // stand-in message catalog, so it holds in every product repo whatever its list says.
 const scripts = '<script src="/_expo/static/js/web/entry-abc.js" defer></script>';
 const indexHtml = renderIndexHtml(product).replace("</body>", `${scripts}\n</body>`);
-const messages = { "x.title": 'Cek <Peluang> & "Lolos"', "x.body": "8 soal, 5 menit." };
+const messages = { "x.title": 'Cek <Peluang> & "Lolos"', "x.body": "8 soal, 5 menit.", "x.cta": "Mulai →" };
 const entry = {
   path: "/cek-level",
   title: "x.title",
@@ -75,6 +84,149 @@ describe("first paint (D-156)", () => {
     expect(firstPaintHtml(indexHtml, entry, messages, product)).not.toContain("@font-face");
   });
 
+  it("a photo and a main button that works before the bundle (D-165)", () => {
+    const withCta = {
+      ...entry,
+      className: { ...entry.className, page: "bg-primary" },
+      image: {
+        asset: "lanyard/hero.webp",
+        position: "50% 20%",
+        className: { area: "flex-1", box: "absolute inset-0" },
+      },
+      cta: {
+        label: "x.cta",
+        clickwrap: true,
+        className: { footer: "bg-card", button: "rounded-full", text: "font-sans-700", note: "text-center" },
+      },
+    };
+    const core = {
+      "common.loading": "Memuat…",
+      "consent.clickwrap": "Dengan lanjut, kamu setuju {terms} & {privacy} {name}.",
+      "consent.clickwrapTerms": "Syarat",
+      "consent.clickwrapPrivacy": "Privasi",
+    };
+    const html = firstPaintHtml(indexHtml, withCta, messages, product, [], {
+      core,
+      legal: { terms: "https://x.test/syarat/", privacy: "https://x.test/privasi/" },
+      assetUrl: (a) => `/assets/assets/${a.replace(".webp", ".abc123.webp")}`,
+    });
+    expect(html).toContain('<div id="first-paint" class="bg-primary" aria-busy="true">');
+    expect(html).toContain('<img src="/assets/assets/lanyard/hero.abc123.webp" alt="" fetchpriority="high"');
+    expect(html).toContain("object-position:50% 20%");
+    expect(html).toContain(
+      '<button id="first-paint-cta" type="button" class="rounded-full" data-tap="/cek-level" data-busy="Memuat…"><span class="font-sans-700">Mulai →</span></button>',
+    );
+    expect(html).toContain(
+      `<p id="first-paint-note" class="text-center">Dengan lanjut, kamu setuju <a href="https://x.test/syarat/" target="_blank" rel="noopener">Syarat</a> &amp; <a href="https://x.test/privasi/" target="_blank" rel="noopener">Privasi</a> ${product.name}.</p>`,
+    );
+    // The script is a file (CSP script-src 'self'), deferred, before the bundle in document order.
+    const tag = `<script src="/${tapScriptFile()}" defer></script>`;
+    expect(html.indexOf(tag)).toBeGreaterThan(html.indexOf("first-paint-cta"));
+    expect(html.indexOf(tag)).toBeLessThan(html.indexOf(scripts));
+    expect(html.split("</head>")[0]).toBe(indexHtml.split("</head>")[0]);
+    const built = buildFirstPaints({ indexHtml, entries: [withCta], messages, product });
+    expect(built[tapScriptFile()]).toBe(TAP_SCRIPT);
+    expect(Object.keys(buildFirstPaints({ indexHtml, entries: [entry], messages, product }))).toEqual([
+      "cek-level.html",
+    ]);
+  });
+
+  // Runs the button's script against a fake page; returns what it did.
+  function runTap({ href = "https://x.test/cek-level", stored = null, attrs = {}, note = true } = {}) {
+    const a = { "data-tap": "/cek-level", "data-busy": "Memuat…", ...attrs };
+    let onClick = () => {};
+    const button = {
+      firstChild: { textContent: "Mulai" },
+      getAttribute: (k) => a[k] ?? null,
+      setAttribute: (k, v) => {
+        a[k] = v;
+      },
+      addEventListener: (_type, fn) => {
+        onClick = fn;
+      },
+    };
+    const noteEl = { textContent: "Dengan lanjut…", offsetHeight: 40, style: {} };
+    const store = new Map(stored ? [["factory.touch", JSON.stringify(stored)]] : []);
+    const beacons = [];
+    const win = {};
+    const url = new URL(href);
+    new Function("document", "window", "localStorage", "location", "navigator", "crypto", "fetch", TAP_SCRIPT)(
+      { getElementById: (id) => (id === "first-paint-cta" ? button : note ? noteEl : null) },
+      win,
+      { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) },
+      { search: url.search, pathname: url.pathname },
+      { sendBeacon: (u, blob) => beacons.push({ u, blob }) > 0 },
+      crypto,
+      () => Promise.resolve(),
+    );
+    return { tap: () => onClick(), win, attrs: a, button, noteEl, store, beacons };
+  }
+  const bodies = async (beacons) =>
+    Promise.all(beacons.map(async (x) => ({ u: x.u, ...JSON.parse(await x.blob.text()) })));
+
+  it("the button's script marks the first tap for the app and shows it pressed", () => {
+    const plain = runTap({ note: false });
+    plain.tap();
+    const first = plain.win.__firstPaintTap;
+    plain.tap();
+    expect(first).toMatchObject({ id: "/cek-level" });
+    expect(plain.win.__firstPaintTap).toBe(first);
+    expect(plain.attrs["aria-busy"]).toBe("true");
+    expect(plain.button.firstChild.textContent).toBe("Memuat…");
+    expect(plain.beacons).toEqual([]);
+    // With a busy line: the label stays, the line under it changes and keeps its height.
+    const story = runTap({ attrs: { "data-busy-note": "Lolo lagi nyiapin kartumu…" } });
+    story.tap();
+    expect(story.button.firstChild.textContent).toBe("Mulai");
+    expect(story.noteEl.textContent).toBe("Lolo lagi nyiapin kartumu…");
+    expect(story.noteEl.style.minHeight).toBe("40px");
+  });
+
+  it("the tap's beacon carries the first touch core would make, stored for the app", async () => {
+    const attrs = { "data-beacon": "/api/x/event", "data-beacon-body": '{"event":"gas","detail":"static"}' };
+    const href =
+      "https://x.test/cek-level?utm_source=facebook&utm_medium=paid&utm_campaign=w1&utm_content=ad4&fbclid=Iw_Ab";
+    const fresh = runTap({ href, attrs });
+    fresh.tap();
+    fresh.tap();
+    const stored = JSON.parse(fresh.store.get("factory.touch"));
+    const { anonId, firstSeenAt, ...rest } = stored;
+    const core = resolveTouch(null, href);
+    expect(rest).toEqual({ ...core, anonId: undefined, firstSeenAt: undefined, ...rest });
+    expect(Object.keys(stored).sort()).toEqual(Object.keys(core).sort());
+    for (const k of ["landingPath", "utm_source", "utm_medium", "utm_campaign", "utm_content", "fbclid"])
+      expect(stored[k]).toBe(core[k]);
+    expect(isAnonId(anonId)).toBe(true);
+    expect(parseTouch(fresh.store.get("factory.touch"))).toEqual(stored);
+    expect(await bodies(fresh.beacons)).toEqual([
+      {
+        u: "/api/x/event",
+        event: "gas",
+        detail: "static",
+        anonId,
+        utm_source: "facebook",
+        utm_campaign: "w1",
+        utm_content: "ad4",
+      },
+    ]);
+    // A device that has a touch keeps it: same anonId, its own ad tags, nothing rewritten.
+    const old = { anonId: "a".repeat(32), firstSeenAt: 1, utm_content: "first" };
+    const back = runTap({ href, attrs, stored: old });
+    back.tap();
+    expect(JSON.parse(back.store.get("factory.touch"))).toEqual(old);
+    expect((await bodies(back.beacons))[0]).toMatchObject({ anonId: old.anonId, utm_content: "first" });
+    // Handed over from the site (aid, fst), as resolveTouch adopts it.
+    const handed = runTap({ href: `${href}&aid=${"b".repeat(32)}&fst=5`, attrs });
+    handed.tap();
+    expect(JSON.parse(handed.store.get("factory.touch"))).toMatchObject({ anonId: "b".repeat(32), firstSeenAt: 5 });
+    // Sign-in's in-app escape link (D-121): the app adopts its touch, so nothing here.
+    const viaEscape = runTap({ href: `${href}&hx=1`, attrs });
+    viaEscape.tap();
+    expect(viaEscape.beacons).toEqual([]);
+    expect(viaEscape.store.size).toBe(0);
+    expect(viaEscape.win.__firstPaintTap).toBeTruthy();
+  });
+
   it("serves /<path> from <path>.html", () => {
     expect(firstPaintFile("/cek-level")).toBe("cek-level.html");
     expect(firstPaintFile("/a/b")).toBe("a/b.html");
@@ -86,6 +238,12 @@ describe("first paint (D-156)", () => {
       { path: "/Cek", title: "x.title" },
       { path: "/ok", title: "missing.key" },
       { path: "/ok", title: "x.title", body: "nope" },
+      { path: "/img", title: "x.title", image: { asset: "../secret.txt" }, cta: { label: "no.cta" } },
+      {
+        path: "/b",
+        title: "x.title",
+        cta: { label: "x.cta", busyNote: "no.busy", beacon: { url: "https://evil.test/x" } },
+      },
     ];
     let error = "";
     try {
@@ -98,6 +256,10 @@ describe("first paint (D-156)", () => {
     expect(error).toContain('- /ok: no message "missing.key"');
     expect(error).toContain("- /ok: listed twice");
     expect(error).toContain('- /ok: no message "nope"');
+    expect(error).toContain('- /img: no message "no.cta"');
+    expect(error).toContain("- /img: image.asset is a file under apps/app/assets");
+    expect(error).toContain('- /b: no message "no.busy"');
+    expect(error).toContain("- /b: cta.beacon.url is one of this app's own /api/ paths");
     expect(() => checkFirstPaints([entry], messages)).not.toThrow();
   });
 
@@ -115,6 +277,10 @@ describe("first paint (D-156)", () => {
       messages: featureMessages[product.locale.default],
       product,
     });
-    expect(Object.keys(built)).toEqual(firstPaints.map((e) => firstPaintFile(e.path)));
+    // Plus the button's script when an entry has a button (D-165).
+    expect(Object.keys(built)).toEqual([
+      ...firstPaints.map((e) => firstPaintFile(e.path)),
+      ...(firstPaints.some((e) => e.cta) ? [tapScriptFile()] : []),
+    ]);
   });
 });
