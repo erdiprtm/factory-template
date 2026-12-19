@@ -23,11 +23,18 @@ test("magic link sign-in → consent → home → sign out", async ({ page, requ
   await page.goto(link as string);
   await expect(page).toHaveURL(/\/consent$/);
   const continueButton = page.getByRole("button", { name: "Lanjut" });
-  await expect(continueButton).toBeDisabled();
+  // Clickwrap (D-164): no box; the button is on and the line under it links both documents.
+  const clickwrap = product.legal.consentStyle === "clickwrap";
+  if (clickwrap) {
+    await expect(continueButton).toBeEnabled();
+    await expect(page.getByTestId("consent-clickwrap").getByRole("link")).toHaveCount(2);
+  } else await expect(continueButton).toBeDisabled();
   // One box per document, or one box for all (legal.consentStyle "single", D-074); a third with
   // legal.sensitiveDataConsent. Never pre-checked, and accept stays off until every box is ticked.
   const boxes = await page.getByRole("checkbox").all();
-  expect(boxes.length).toBe(product.legal.consentStyle === "single" ? 1 : product.legal.sensitiveDataConsent ? 3 : 2);
+  expect(boxes.length).toBe(
+    clickwrap ? 0 : product.legal.consentStyle === "single" ? 1 : product.legal.sensitiveDataConsent ? 3 : 2,
+  );
   for (const box of boxes) {
     await expect(box).toHaveAttribute("aria-checked", "false");
     await expect(continueButton).toBeDisabled();

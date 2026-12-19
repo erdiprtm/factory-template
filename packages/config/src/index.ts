@@ -494,32 +494,45 @@ export const productSchema = z.object({
           message: `Pakasir method codes are ${PAKASIR_METHOD_CODES.join(", ")}; unknown: ${unknown.join(", ")}`,
         });
     }),
-  legal: z.object({
-    companyName: z.string().min(1),
-    contactEmail: z.email(),
-    sensitiveDataConsent: z.boolean(),
-    // Filled into the privacy policy and terms templates (apps/site). Reviewed by a lawyer before launch.
-    // Set true only after a lawyer reviewed the privacy policy and terms; removes the TEMPLATE banner.
-    reviewed: z.boolean().default(false),
-    productDataDescription: z.string().default("Tidak ada data tambahan selain data akun dan langganan."),
-    /**
-     * How the required consents are asked (D-074). "separate": one checkbox per document, as before.
-     * "single": one checkbox whose sentence names the documents (and, with sensitiveDataConsent, the
-     * health data and its purpose: word it in features/messages.ts); one tick records every type.
-     */
-    consentStyle: z.enum(["separate", "single"]).default("separate"),
-    /**
-     * Where a visitor consents before signup, in "pay for proof" products (D-043, D-074). "screen":
-     * a screen before the quiz, as before. "quiz_first" / "quiz_last": a row under the quiz's first
-     * or last question; nothing leaves the device before it's ticked.
-     */
-    consentPlacement: z.enum(["screen", "quiz_first", "quiz_last"]).default("screen"),
-    refundPolicy: z
-      .string()
-      .default(
-        "Karena akses diberikan segera setelah pembayaran, pembayaran tidak dapat dikembalikan, kecuali terjadi kesalahan tagihan atau layanan tidak dapat dipakai karena kesalahan kami. Hubungi kami untuk pengajuan.",
-      ),
-  }),
+  legal: z
+    .object({
+      companyName: z.string().min(1),
+      contactEmail: z.email(),
+      sensitiveDataConsent: z.boolean(),
+      // Filled into the privacy policy and terms templates (apps/site). Reviewed by a lawyer before launch.
+      // Set true only after a lawyer reviewed the privacy policy and terms; removes the TEMPLATE banner.
+      reviewed: z.boolean().default(false),
+      productDataDescription: z.string().default("Tidak ada data tambahan selain data akun dan langganan."),
+      /**
+       * How the required consents are asked (D-074). "separate": one checkbox per document, as before.
+       * "single": one checkbox whose sentence names the documents (and, with sensitiveDataConsent, the
+       * health data and its purpose: word it in features/messages.ts); one tick records every type.
+       * "clickwrap" (D-164): no checkbox; a line under the main button ("Dengan lanjut, kamu setuju
+       * Syarat & Privasi …") and pressing it records every type. Not with sensitiveDataConsent:
+       * health data needs an explicit tick (UU 27/2022).
+       */
+      consentStyle: z.enum(["separate", "single", "clickwrap"]).default("separate"),
+      /**
+       * Where a visitor consents before signup, in "pay for proof" products (D-043, D-074). "screen":
+       * a screen before the quiz, as before. "quiz_first" / "quiz_last": a row under the quiz's first
+       * or last question; nothing leaves the device before it's ticked.
+       */
+      consentPlacement: z.enum(["screen", "quiz_first", "quiz_last"]).default("screen"),
+      refundPolicy: z
+        .string()
+        .default(
+          "Karena akses diberikan segera setelah pembayaran, pembayaran tidak dapat dikembalikan, kecuali terjadi kesalahan tagihan atau layanan tidak dapat dipakai karena kesalahan kami. Hubungi kami untuk pengajuan.",
+        ),
+    })
+    .superRefine((l, ctx) => {
+      if (l.consentStyle === "clickwrap" && l.sensitiveDataConsent)
+        ctx.addIssue({
+          code: "custom",
+          path: ["consentStyle"],
+          message:
+            'consentStyle "clickwrap" can\'t be used with sensitiveDataConsent: health data needs an explicit tick (use "single", D-164)',
+        });
+    }),
   admin: z.object({ emails: z.array(z.email()) }),
   // OpenPanel (FACTORY_BLUEPRINT.md Section 9). The client ID is public (it ships to browsers);
   // its secret never goes here. Unset = analytics off. Events are sent from production only.

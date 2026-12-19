@@ -26,8 +26,8 @@ export async function signIn(page: Page, request: APIRequestContext, email: stri
   if ((await me(page)).missingConsents.length > 0) {
     await expect(page).toHaveURL(/\/consent$/);
     // Only the documents still missing are asked (a reused account may have accepted some), and
-    // products with legal.sensitiveDataConsent (health data) ask a third one.
-    await expect(page.getByRole("checkbox").first()).toBeVisible();
+    // products with legal.sensitiveDataConsent (health data) ask a third one. Clickwrap (D-164): none.
+    await expect(page.getByRole("button", { name: "Lanjut" })).toBeVisible();
     for (const box of await page.getByRole("checkbox").all()) await box.click();
     await page.getByRole("button", { name: "Lanjut" }).click();
   }
