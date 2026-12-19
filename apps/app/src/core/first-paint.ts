@@ -33,14 +33,20 @@ export type FirstPaint = {
   image?: { asset: string; position?: string; className?: { area?: string; box?: string } };
   /**
    * The screen's main button (D-165), at the bottom like the real one, tappable before the bundle
-   * runs: a tiny script (first-paint-tap.<hash>.js, CSP 'self') marks the tap and shows core's
-   * "Memuat…", and the screen calls `takeFirstPaintTap(path)` (core/first-paint-tap) when it renders
-   * to carry it out. `clickwrap` puts core's consent line (D-164) under it, so the tap agrees as the
-   * real button would. Classes: `footer` the bar around it, `button`, `text`, `note`.
+   * runs: a tiny script (first-paint-tap.<hash>.js, CSP 'self') marks the tap and shows it pressed
+   * with a spinner, and the screen calls `takeFirstPaintTap(path)` (core/first-paint-tap) when it
+   * renders to carry it out. `clickwrap` puts core's consent line (D-164) under it, so the tap agrees
+   * as the real button would. `busyNote` replaces that line after the tap (else the button reads
+   * core's "Memuat…"). `beacon` sends one event at the tap, before the app loads, to one of this
+   * app's own /api/ paths: `body` plus the device's first touch (anonId, utm_source, utm_campaign,
+   * utm_content), which the script creates as core/attribution does when the device has none, so the
+   * app keeps it. Classes: `footer` the bar around it, `button`, `text`, `note`.
    */
   cta?: {
     label: FirstPaintKey;
     clickwrap?: boolean;
+    busyNote?: FirstPaintKey;
+    beacon?: { url: `/api/${string}`; body?: Record<string, string> };
     className?: { footer?: string; button?: string; text?: string; note?: string };
   };
 };

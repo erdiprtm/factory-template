@@ -23,14 +23,8 @@ const SITE_FONTS = fileURLToPath(new URL("../apps/site/public/fonts/", import.me
 const ROOT_SPLASH = /<div id="root"><div id="splash"[^>]*>[\s\S]*?<\/div><\/div>/g;
 const PATH = /^\/[a-z0-9-]+(\/[a-z0-9-]+)*$/;
 
-/**
- * The button's script (D-165), served as a file (CSP script-src 'self', no inline scripts). It
- * remembers the first tap for the app (core/first-paint-tap.web.ts) and shows core's "Memuat…".
- */
-export const TAP_SCRIPT =
-  '(function(){var b=document.getElementById("first-paint-cta");if(!b)return;b.addEventListener("click",function(){' +
-  'if(window.__firstPaintTap)return;window.__firstPaintTap={id:b.getAttribute("data-tap"),at:Date.now()};' +
-  'b.setAttribute("aria-busy","true");var t=b.getAttribute("data-busy"),s=b.firstChild;if(t&&s)s.textContent=t;});})();\n';
+/** The button's script (D-165): scripts/first-paint-tap.js, copied as a file (CSP script-src 'self'). */
+export const TAP_SCRIPT = readFileSync(new URL("./first-paint-tap.js", import.meta.url), "utf8");
 export const tapScriptFile = () =>
   `first-paint-tap.${createHash("sha256").update(TAP_SCRIPT).digest("hex").slice(0, 12)}.js`;
 
@@ -69,6 +63,10 @@ export function checkFirstPaints(entries, messages) {
     seen.add(e.path);
     for (const key of [e.title, e.body, e.cta?.label].filter((k) => k !== undefined))
       if (typeof messages[key] !== "string") problems.push(`${e.path}: no message "${key}" in features/messages.ts`);
+    if (e.cta?.busyNote !== undefined && typeof messages[e.cta.busyNote] !== "string")
+      problems.push(`${e.path}: no message "${e.cta.busyNote}" in features/messages.ts`);
+    if (e.cta?.beacon && !/^\/api\/[a-z0-9/_-]+$/.test(e.cta.beacon.url ?? ""))
+      problems.push(`${e.path}: cta.beacon.url is one of this app's own /api/ paths`);
     if (e.image && !/^[a-z0-9_/-]+\.(webp|png|jpe?g|avif)$/i.test(e.image.asset ?? ""))
       problems.push(`${e.path}: image.asset is a file under apps/app/assets, like "lanyard/hero.webp"`);
   }
@@ -107,11 +105,19 @@ export function renderFirstPaint(entry, messages, product, faces = [], extras = 
   return { style: entry.cta || entry.image ? style.replace("</style>", `${EXTRA_CSS}</style>`) : style, root };
 }
 
-// D-165: a button that looks like a button before the app's CSS reset, its pressed state, and links.
+// D-165: a button that looks like a button before the app's CSS, its pressed state (a small spinner
+// beside the label, outside the flow so nothing moves; one gentle press), and links. Reduced motion:
+// no press, the spinner stands still.
 const EXTRA_CSS =
   "#first-paint button{display:flex;flex-direction:column;border:0;margin:0;font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}" +
   ":where(#first-paint button){font-weight:700}" +
-  '#first-paint button[aria-busy="true"]{opacity:.7}#first-paint a{color:inherit;text-decoration:underline}';
+  "#first-paint button>span{position:relative}" +
+  '#first-paint button[aria-busy="true"]{opacity:.85;animation:fp-press .4s ease-out 1}' +
+  '#first-paint button[aria-busy="true"]>span::before{content:"";position:absolute;left:-24px;top:50%;width:14px;height:14px;margin-top:-9px;' +
+  "border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:fp-spin .9s linear infinite}" +
+  "@keyframes fp-spin{to{transform:rotate(360deg)}}@keyframes fp-press{50%{transform:scale(.97)}}" +
+  "@media (prefers-reduced-motion:reduce){#first-paint button,#first-paint button>span::before{animation:none}}" +
+  "#first-paint a{color:inherit;text-decoration:underline}";
 
 const attr = (name, value) => (value ? ` ${name}="${escapeHtml(value)}"` : "");
 
@@ -149,12 +155,15 @@ function ctaHtml(entry, messages, product, { core = {}, legal = {} } = {}) {
             : escapeHtml(p),
       )
       .join("");
-    note = `<p${attr("class", c.note)}>${html}</p>`;
+    note = html;
   }
+  const noteHtml = note || cta.busyNote ? `<p id="first-paint-note"${attr("class", c.note)}>${note}</p>` : "";
   return (
     `<div${attr("class", c.footer)}><button id="first-paint-cta" type="button"${attr("class", c.button)}` +
-    `${attr("data-tap", entry.path)}${attr("data-busy", core["common.loading"])}>` +
-    `<span${attr("class", c.text)}>${escapeHtml(messages[cta.label])}</span></button>${note}</div>` +
+    `${attr("data-tap", entry.path)}${attr("data-busy", core["common.loading"])}` +
+    `${attr("data-busy-note", cta.busyNote ? messages[cta.busyNote] : "")}` +
+    `${attr("data-beacon", cta.beacon?.url)}${attr("data-beacon-body", cta.beacon ? JSON.stringify(cta.beacon.body ?? {}) : "")}>` +
+    `<span${attr("class", c.text)}>${escapeHtml(messages[cta.label])}</span></button>${noteHtml}</div>` +
     `<script src="/${tapScriptFile()}" defer></script>`
   );
 }
