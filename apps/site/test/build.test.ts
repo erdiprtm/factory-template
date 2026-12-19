@@ -174,6 +174,8 @@ describe("built site", () => {
       expect(html).toContain(product.legal.companyName);
       expect(html).toContain("TEMPLATE — perlu review hukum sebelum launch");
     }
+    // D-161: the trial section matches product.config.ts.
+    expect(page("syarat/index.html").includes("Masa coba gratis selama")).toBe(product.trial.enabled);
   });
 
   it("/harga's title names the product and the plan lengths, once (D-145)", () => {

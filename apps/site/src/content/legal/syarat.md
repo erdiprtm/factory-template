@@ -4,7 +4,9 @@ description: Syarat penggunaan layanan {{name}}, langganan prabayar, dan hak ser
 version: "2026-10-11"
 ---
 
+<!-- if:draft -->
 > Dokumen ini adalah **template**. Wajib ditinjau oleh konsultan hukum sebelum produk diluncurkan.
+<!-- endif -->
 
 Dengan memakai **{{name}}** yang disediakan oleh **{{companyName}}**, kamu menyetujui syarat berikut.
 
@@ -13,10 +15,16 @@ Dengan memakai **{{name}}** yang disediakan oleh **{{companyName}}**, kamu menye
 - Kamu masuk dengan email (tautan masuk) atau akun Google. Jaga keamanan akses ke email kamu.
 - Satu akun untuk satu orang. Data yang kamu berikan harus benar.
 
+<!-- if:trial -->
 ## 2. Masa coba gratis
 
 - Masa coba gratis selama **{{trialDays}} hari** diberikan **satu kali per pengguna**.
 - Masa coba berakhir otomatis tanpa tagihan.
+<!-- else -->
+## 2. Masa coba
+
+- Tidak ada masa coba gratis. Paket aktif setelah pembayaran berhasil.
+<!-- endif -->
 
 ## 3. Langganan prabayar
 

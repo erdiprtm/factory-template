@@ -4,6 +4,8 @@ Progress log, newest entry on top.
 
 ---
 
+## 2026-12-19: Legal pages follow trial and review settings (D-161)
+- Syarat's trial section only with a trial; the "template" note goes away once reviewed in production.
 ## 2026-12-18: Retired plans (D-160)
 - `plans[].retired: true` stops selling a plan everywhere (pricing, checkout, site, app) while payments already started for it still grant.
 ## 2026-12-18: Meta Lead for a product's first result, browser + CAPI (D-159)

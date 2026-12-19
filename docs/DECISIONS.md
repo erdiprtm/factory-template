@@ -3083,3 +3083,8 @@ Myna Fit's `pnpm verify` failed twice for reasons that weren't bugs, on a laptop
 - **Template tests in product repos** read plans for sale only (`helpers.ts` firstPlan/lastPlan, `security`, `guest-plans`, the site's build test), so a product with a retired plan still passes (D-028).
 - **Tests.** `packages/config` (schema rules, `forSale`), `plan-pricing-api.test.ts` (hidden from pricing, checkout refused with 400, a checkout started before retiring still grants on payment).
 
+## D-161: Legal pages follow the product: no trial section without a trial, no "template" note once reviewed (2026-12-19)
+- **Why (lolostes audit).** /syarat said "Masa coba gratis selama 7 hari" for a product with `trial.enabled: false`, and both legal pages still opened with "Dokumen ini adalah template. Wajib ditinjau…" after `legal.reviewed: true`.
+- **How.** `legalBlocks()` (`apps/site/src/lib/legal.ts`) keeps one branch of `<!-- if:trial -->` … `<!-- else -->` … `<!-- endif -->` (markers on their own lines) before placeholders are filled. Syarat section 2: the trial text with a trial, "Tidak ada masa coba gratis. Paket aktif setelah pembayaran berhasil." without. The template note is an `<!-- if:draft -->` block, shown exactly when the TEMPLATE banner is (not reviewed, or not a production build). Everything else in the legal text is unchanged.
+- **Tests.** `legal.test.ts` (branches, syarat has both), `build.test.ts` (the built syarat's trial line matches `trial.enabled`).
+

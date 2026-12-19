@@ -4,7 +4,9 @@ description: Bagaimana {{name}} mengumpulkan, memakai, dan melindungi data priba
 version: "2026-10-11"
 ---
 
+<!-- if:draft -->
 > Dokumen ini adalah **template**. Wajib ditinjau oleh konsultan hukum sebelum produk diluncurkan.
+<!-- endif -->
 
 Kebijakan ini menjelaskan bagaimana **{{companyName}}** ("kami") memproses data pribadi pengguna **{{name}}** sesuai Undang-Undang Nomor 27 Tahun 2022 tentang Pelindungan Data Pribadi (UU PDP).
 
