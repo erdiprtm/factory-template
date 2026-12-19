@@ -25,6 +25,18 @@ export function currentInApp(): InApp | null {
   }
 }
 
+/**
+ * The in-app browser this page runs in, whatever auth.inAppEscape says. Google refuses sign-in
+ * inside them (disallowed_useragent), so sign-in never offers it there (D-163).
+ */
+export function inAppBrowser(): InApp | null {
+  try {
+    return detectInApp(navigator.userAgent);
+  } catch {
+    return null;
+  }
+}
+
 /** This page in the visitor's real browser: same anonId and attribution, plus the quiz progress. */
 export function escapeTarget(): string {
   const touch = currentTouch();

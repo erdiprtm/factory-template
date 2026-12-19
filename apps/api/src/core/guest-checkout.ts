@@ -6,10 +6,12 @@
 // - No account with the email yet: one is created (email not verified) and signed in. It is marked,
 //   and the first sign-in that proves the email (magic link, code, Google) ends every other session
 //   of that account (auth.ts session hook): someone who paid with another person's email can't keep
-//   a session once the owner signs in.
+//   a session once the owner signs in. The consents ticked at checkout are copied to it (D-162),
+//   so the buyer goes straight on and is not asked again at /consent.
 // - An account already has the email: no session here. The period is already on that account
 //   (settlePayment); the page asks the buyer to sign in as usual.
 import { claimGuestPlans } from "@factory/core/billing";
+import { copyConsents } from "@factory/core/consents";
 import { schema } from "@factory/db";
 import type { BetterAuthPlugin } from "better-auth";
 import { APIError, createAuthEndpoint } from "better-auth/api";
@@ -93,6 +95,8 @@ export const guestCheckout = (database: D1) =>
             value: payment.id,
             expiresAt: new Date(Date.now() + 365 * 86_400_000),
           });
+          // The terms and privacy this browser accepted at checkout are the new account's (D-162).
+          await copyConsents(d, payment.userId, user.id);
           await claimGuestPlans(d, { id: user.id, email });
           const session = await adapter.createSession(user.id);
           if (!session) throw new APIError("INTERNAL_SERVER_ERROR", { message: "session_failed" });

@@ -4,6 +4,9 @@ import type { InApp } from "./in-app-rules";
 export function currentInApp(): InApp | null {
   return null;
 }
+export function inAppBrowser(): InApp | null {
+  return null;
+}
 export function escapeTarget(): string {
   return "";
 }

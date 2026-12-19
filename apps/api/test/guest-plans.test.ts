@@ -2,7 +2,7 @@ import { env } from "cloudflare:workers";
 import { forSale } from "@factory/config";
 import { config } from "@factory/config/product";
 import { saveCheckoutContext } from "@factory/core/meta";
-import { entitlements, payments, schema } from "@factory/db";
+import { consents, entitlements, payments, schema } from "@factory/db";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -119,6 +119,27 @@ describe("guest plan checkout (D-154)", () => {
     expect(await periodsOf(owner?.userId ?? "")).toHaveLength(1);
     // Single use: the same cookie can't make a second session.
     expect((await claim(body.paymentId, cookie)).status).toBe(400);
+  });
+
+  it("the consents ticked at checkout become the new account's: no /consent after paying (D-162)", async () => {
+    const email = uniqueEmail("consent");
+    const { body, cookie } = await buy(email, ["terms", "privacy", "marketing"]);
+    await pay(body.paymentId);
+    const guest = (await db.select().from(payments).where(eq(payments.id, body.paymentId)).get())?.userId ?? "";
+    const session = sessionOf(await claim(body.paymentId, cookie)) as string;
+    const who = await (await get("/api/me", session)).json<{ missingConsents: string[] }>();
+    expect(who.missingConsents).toEqual([]);
+    const owner = (await db.select().from(payments).where(eq(payments.id, body.paymentId)).get())?.userId ?? "";
+    const held = await db.select().from(consents).where(eq(consents.userId, owner));
+    expect(held.map((r) => r.type).sort()).toEqual(["marketing", "privacy", "terms"]);
+    const original = await db.select().from(consents).where(eq(consents.userId, guest));
+    // Same versions and times as at checkout; the guest's rows stay for CAPI (D-158).
+    expect(original).toHaveLength(3);
+    for (const r of held)
+      expect(original.find((o) => o.type === r.type)).toMatchObject({ version: r.version, grantedAt: r.grantedAt });
+    // Signing in again copies nothing twice.
+    await signIn(email);
+    expect(await db.select().from(consents).where(eq(consents.userId, owner))).toHaveLength(3);
   });
 
   it("the owner's first real sign-in ends the session the guest checkout made", async () => {
