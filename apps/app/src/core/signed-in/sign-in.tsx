@@ -10,7 +10,7 @@ import { siteLanding } from "../auth/anonymous-home";
 import { authClient } from "../auth/client";
 import { CodeForm } from "../auth/code-form";
 import { HandoffForm } from "../auth/handoff-form";
-import { currentInApp } from "../auth/in-app";
+import { currentInApp, inAppBrowser } from "../auth/in-app";
 import { InAppEscape } from "../auth/in-app-escape";
 import { useMe, useRefreshMe } from "../auth/use-me";
 import { useI18n } from "../i18n";
@@ -26,6 +26,9 @@ export function SignIn() {
   const [state, setState] = useState<"idle" | "sending" | "sent" | "invalid" | "error">("idle");
   // Inside Instagram/TikTok & co. the magic link opens in another browser: offer the real one first (D-121).
   const [inApp, setInApp] = useState(currentInApp);
+  // Google refuses in-app browsers (disallowed_useragent): no Google button there, also after
+  // "Tetap di sini" (D-163).
+  const [googleRefused] = useState(() => inAppBrowser() !== null);
 
   // Render the form at once (no spinner while /api/me loads: it was the page's LCP); a signed-in
   // visitor is redirected as soon as the answer arrives.
@@ -107,7 +110,7 @@ export function SignIn() {
           <Button onPress={sendLink} disabled={state === "sending"}>
             <Text>{state === "sending" ? t("auth.signIn.sending") : t("auth.signIn.sendLink")}</Text>
           </Button>
-          {me.data?.providers.google ? (
+          {me.data?.providers.google && !googleRefused ? (
             <>
               <Text variant="muted" className="text-center">
                 {t("auth.signIn.or")}

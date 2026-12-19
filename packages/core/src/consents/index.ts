@@ -71,6 +71,26 @@ export async function claimAnonymousConsents(db: Db, userId: string, anonId: str
     .where(eq(consents.userId, anonKey(anonId)));
 }
 
+/**
+ * Copies one id's current consents to another (D-162), keeping each one's version and original
+ * time. A guest checkout records them under its `guest_` buyer id; when that checkout's browser
+ * gets the account it paid for, they become the account's, so it isn't asked again at /consent.
+ * The guest's own rows stay (CAPI reads them, D-158). Skips any the target already holds.
+ */
+export async function copyConsents(db: Db, fromId: string, toId: string): Promise<void> {
+  const [rows, held] = await Promise.all(
+    [fromId, toId].map((id) =>
+      db
+        .select()
+        .from(consents)
+        .where(and(eq(consents.userId, id), isNull(consents.revokedAt))),
+    ),
+  );
+  const fresh = (rows ?? []).filter((r) => !(held ?? []).some((h) => h.type === r.type && h.version === r.version));
+  if (fresh.length === 0) return;
+  await db.insert(consents).values(fresh.map((r) => ({ ...r, id: crypto.randomUUID(), userId: toId })));
+}
+
 /** Drops visitors' consents that were never claimed by an account (cron). */
 export async function purgeAnonymousConsents(db: Db, now = new Date()): Promise<void> {
   await db
