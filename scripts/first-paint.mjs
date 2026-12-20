@@ -66,6 +66,8 @@ export function checkFirstPaints(entries, messages) {
     for (const k of [e.cta?.prompt, e.cta?.clickwrapText, ...(e.cta?.choices ?? []).map((c) => c.label)])
       if (k !== undefined && typeof messages[k] !== "string")
         problems.push(`${e.path}: no message "${k}" in features/messages.ts`);
+    if (e.cta?.choices?.some((c) => c.image && !/^[a-z0-9_/-]+\.(webp|png|jpe?g|avif)$/i.test(c.image.asset ?? "")))
+      problems.push(`${e.path}: cta.choices[].image.asset is a file under apps/app/assets`);
     if (e.cta?.choices && !e.cta.choices.every((c) => /^[a-z0-9_-]{1,16}$/.test(c.value ?? "")))
       problems.push(`${e.path}: cta.choices[].value is up to 16 of a-z 0-9 _ -`);
     if (e.cta?.choices && !/^[a-z][a-z0-9_]{0,15}$/.test(e.cta.param ?? ""))
@@ -132,6 +134,7 @@ const EXTRA_CSS =
   "#first-paint a[data-choice]{display:flex;flex-direction:column;flex:1 1 0;text-decoration:none;-webkit-tap-highlight-color:transparent;transition:transform .08s ease-out}" +
   '#first-paint a[data-choice]:active,#first-paint a[data-choice][aria-busy="true"]{transform:scale(.96)}' +
   '#first-paint a[data-choice][aria-busy="true"]{opacity:.85}' +
+  "#first-paint a[data-choice]>span{display:flex;flex-direction:column}" +
   "@media (prefers-reduced-motion:reduce){#first-paint a[data-choice]{transition:none}}";
 
 const attr = (name, value) => (value ? ` ${name}="${escapeHtml(value)}"` : "");
@@ -151,7 +154,7 @@ function imageHtml(entry, { assetUrl = (a) => `/assets/assets/${a}` } = {}) {
  * The main button (D-165) and, with `clickwrap`, core's consent line under it with both links
  * (the same words and documents as core's ClickwrapLine).
  */
-function ctaHtml(entry, messages, product, { core = {}, legal = {} } = {}) {
+function ctaHtml(entry, messages, product, { core = {}, legal = {}, assetUrl = (a) => `/assets/assets/${a}` } = {}) {
   const cta = entry.cta;
   if (!cta) return "";
   const c = cta.className ?? {};
@@ -185,11 +188,18 @@ function ctaHtml(entry, messages, product, { core = {}, legal = {} } = {}) {
     return (
       `<div${attr("class", c.footer)}>${prompt}<div id="first-paint-cta" role="group"${attr("class", c.choices)}${data}>` +
       cta.choices
-        .map(
-          (ch) =>
-            `<a id="first-paint-choice-${ch.value}" data-choice="${ch.value}" href="${escapeHtml(`${entry.path}?${cta.param}=${ch.value}`)}"${attr("class", c.button)}>` +
-            `<span${attr("class", c.text)}>${escapeHtml(messages[ch.label])}</span></a>`,
-        )
+        .map((ch) => {
+          const open = `<a id="first-paint-choice-${ch.value}" data-choice="${ch.value}" href="${escapeHtml(`${entry.path}?${cta.param}=${ch.value}`)}"`;
+          const text = `<span${attr("class", c.text)}>${escapeHtml(messages[ch.label])}</span>`;
+          if (!ch.image) return `${open}${attr("class", c.button)}>${text}</a>`;
+          // With a photo: the photo and the button under it are one link (the whole column picks).
+          const pos = ch.image.position ? `;object-position:${ch.image.position}` : "";
+          return (
+            `${open}${attr("class", c.choice)}><span${attr("class", c.photo)} style="position:relative;overflow:hidden">` +
+            `<img src="${escapeHtml(assetUrl(ch.image.asset))}" alt="" decoding="async" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover${pos}"></span>` +
+            `<span${attr("class", c.button)}>${text}</span></a>`
+          );
+        })
         .join("") +
       `</div>${noteHtml}</div><script src="/${tapScriptFile()}" defer></script>`
     );

@@ -132,9 +132,15 @@ describe("first paint (D-156)", () => {
           clickwrapText: "x.pick",
           choices: [
             { value: "cowok", label: "x.title" },
-            { value: "cewek", label: "x.title" },
+            { value: "cewek", label: "x.title", image: { asset: "lanyard/f.webp", position: "50% 20%" } },
           ],
-          className: { ...withCta.cta.className, choices: "flex-row gap-3", prompt: "text-lg" },
+          className: {
+            ...withCta.cta.className,
+            choices: "flex-row gap-3",
+            prompt: "text-lg",
+            choice: "gap-2",
+            photo: "flex-1",
+          },
         },
       },
       { ...messages, "x.pick": "Dengan memilih, kamu setuju {terms} & {privacy}" },
@@ -149,6 +155,11 @@ describe("first paint (D-156)", () => {
     expect(picks).toContain('<p class="text-lg">');
     expect(picks).toContain('Dengan memilih, kamu setuju <a href="https://x.test/syarat/"');
     expect(picks).not.toContain("<button");
+    // A choice with a photo: the photo and its button are one link.
+    expect(picks).toContain(
+      '<a id="first-paint-choice-cewek" data-choice="cewek" href="/cek-level?k=cewek" class="gap-2"><span class="flex-1" style="position:relative;overflow:hidden"><img src="/assets/assets/lanyard/f.webp"',
+    );
+    expect(picks).toContain('object-position:50% 20%"></span><span class="rounded-full">');
     // The script is a file (CSP script-src 'self'), deferred, before the bundle in document order.
     const tag = `<script src="/${tapScriptFile()}" defer></script>`;
     expect(html.indexOf(tag)).toBeGreaterThan(html.indexOf("first-paint-cta"));

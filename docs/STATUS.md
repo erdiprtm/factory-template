@@ -5,7 +5,7 @@ Progress log, newest entry on top.
 ---
 
 ## 2026-12-20: First paint choices as real links (D-168)
-- `cta.choices` + `cta.param`: one `<a href>` per answer that works with no script; the script carries the ad tags and hands the pick to the app (`takeFirstPaintPick`).
+- `cta.choices` + `cta.param`: one `<a href>` per answer that works with no script; the script carries the ad tags and hands the pick to the app (`takeFirstPaintPick`). A choice may have a photo; photo and button are one link.
 
 ## 2026-12-20: The first paint's button presses at touchend (D-167)
 - Facebook's Android in-app browser often drops the click after a touch; the static button now presses when the finger lifts on it.

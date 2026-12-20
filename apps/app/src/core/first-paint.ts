@@ -53,7 +53,11 @@ export type FirstPaint = {
   cta?: {
     /** The button's text; unused with `choices`. */
     label?: FirstPaintKey;
-    choices?: { value: string; label: FirstPaintKey }[];
+    /**
+     * With `image` (a file under apps/app/assets, like `image.asset`) the photo and a button under it
+     * are one link: classes `choice` (the column), `photo` (the photo's frame), `button`, `text`.
+     */
+    choices?: { value: string; label: FirstPaintKey; image?: { asset: string; position?: string } }[];
     param?: string;
     prompt?: FirstPaintKey;
     clickwrapText?: FirstPaintKey;
@@ -75,6 +79,8 @@ export type FirstPaint = {
       note?: string;
       prompt?: string;
       choices?: string;
+      choice?: string;
+      photo?: string;
     };
   };
 };
