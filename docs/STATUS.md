@@ -4,6 +4,9 @@ Progress log, newest entry on top.
 
 ---
 
+## 2026-12-20: The static page says why a touch pressed nothing; choice photos can carry a mark (D-169)
+- `touch-s-<what>-rej-moved-N / rej-long-N / rej-off / cancel`, and `cta.className.mark`.
+
 ## 2026-12-20: First paint choices as real links (D-168)
 - `cta.choices` + `cta.param`: one `<a href>` per answer that works with no script; the script carries the ad tags and hands the pick to the app (`takeFirstPaintPick`). A choice may have a photo; photo and button are one link.
 

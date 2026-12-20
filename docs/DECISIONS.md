@@ -3132,3 +3132,6 @@ Myna Fit's `pnpm verify` failed twice for reasons that weren't bugs, on a laptop
 - **Photos.** A choice may carry `image: { asset, position? }` (a file under apps/app/assets, hashed like the page image). Then the photo and the button under it are one link (classes `choice` for the column, `photo` for the frame, then `button` and `text`), so tapping the photo picks too and the static page needs no other image (lolostes: a cowok photo and a cewek photo side by side).
 - **Also.** D-167's touch slop is 20 px (was 12) and its hold limit uses the events' own times.
 
+## D-169: The static page says why a touch pressed nothing; a choice's photo can carry a mark (2026-12-20)
+- **Why (lolostes, Erdi).** Real ad visitors touched page 1's choices but none picked. The app logged why (swipes over 80 px, touches the browser took), but the static page only logged "tap"/"up". And big photos read as a feed image, not as something to pick.
+- **How.** `first-paint-tap.js` sends, once per reason, with the touch beacon (`cta.beacon.touch`): `<prefix>-<what>-rej-moved-<20|40|80|160>` (a drag over 20 px, bucketed like the app's), `-rej-long-<s>` (held over 2 s), `-rej-off` (lifted off it), and `-cancel` (touchcancel: the browser took the touch). `cta.className.mark`: an empty `<span aria-hidden>` over each choice's photo (a ring, a chip), styled by the product.

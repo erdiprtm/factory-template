@@ -81,6 +81,8 @@ export type FirstPaint = {
       choices?: string;
       choice?: string;
       photo?: string;
+      /** An empty mark drawn over each choice's photo (D-169), e.g. a ring, so it reads as a pick. */
+      mark?: string;
     };
   };
 };

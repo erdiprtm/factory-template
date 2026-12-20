@@ -134,7 +134,22 @@
     },
     { passive: true },
   );
+  // Why a touch on the button or a choice pressed nothing (D-169), once per reason, with the same
+  // beacon as the touch kinds below: "<prefix>-<what>-rej-moved-<20|40|80|160>", "-rej-long-<s>",
+  // "-rej-off", or "-cancel" when the browser took the touch (a scroll, the in-app browser's sheet).
+  const rejected = {};
+  function reject(el, why) {
+    const detail = `${b.getAttribute("data-touch-prefix") || "touch"}-${what(el)}-${why}`;
+    if (rejected[detail] || !b.getAttribute("data-touch-body")) return;
+    rejected[detail] = true;
+    try {
+      const body = JSON.parse(b.getAttribute("data-touch-body"));
+      body.detail = detail;
+      send(body);
+    } catch (_e) {}
+  }
   b.addEventListener("touchcancel", () => {
+    if (down) reject(down.el, "cancel");
     down = null;
   });
   b.addEventListener(
@@ -143,9 +158,13 @@
       const d = down;
       down = null;
       const p = e.changedTouches[0];
-      if (!d || !p || Math.hypot(p.clientX - d.x, p.clientY - d.y) > 20 || e.timeStamp - d.at > 2000) return;
+      if (!d || !p) return;
+      const moved = Math.hypot(p.clientX - d.x, p.clientY - d.y);
+      if (moved > 20) return reject(d.el, `rej-moved-${moved > 160 ? 160 : moved > 80 ? 80 : moved > 40 ? 40 : 20}`);
+      const held = e.timeStamp - d.at;
+      if (held > 2000) return reject(d.el, `rej-long-${Math.min(9, Math.round(held / 1000))}`);
       const under = document.elementFromPoint(p.clientX, p.clientY);
-      if (!under || !d.el.contains(under)) return;
+      if (!under || !d.el.contains(under)) return reject(d.el, "rej-off");
       if (e.cancelable) e.preventDefault();
       press(d.el);
     },
