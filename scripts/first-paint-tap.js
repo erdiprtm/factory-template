@@ -76,17 +76,8 @@
     const note = document.getElementById("first-paint-note");
     const busyNote = b.getAttribute("data-busy-note");
     if (busyNote && note) {
-      // Lolo's line (and its icon) only if the app hasn't taken over within 300 ms (D-167).
-      setTimeout(() => {
-        if (!document.getElementById("first-paint")) return;
-        note.style.minHeight = `${note.offsetHeight}px`;
-        note.textContent = busyNote;
-        const icon = document.getElementById("first-paint-busy-icon");
-        if (icon) {
-          icon.hidden = false;
-          note.insertBefore(icon, note.firstChild);
-        }
-      }, 300);
+      note.style.minHeight = `${note.offsetHeight}px`;
+      note.textContent = busyNote;
     } else {
       const label = b.getAttribute("data-busy");
       if (label && b.firstChild) b.firstChild.textContent = label;
