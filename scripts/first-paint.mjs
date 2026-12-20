@@ -194,9 +194,11 @@ function ctaHtml(entry, messages, product, { core = {}, legal = {}, assetUrl = (
           if (!ch.image) return `${open}${attr("class", c.button)}>${text}</a>`;
           // With a photo: the photo and the button under it are one link (the whole column picks).
           const pos = ch.image.position ? `;object-position:${ch.image.position}` : "";
+          // D-169: an optional mark on the photo (a ring, a chip) so it reads as something to pick.
+          const mark = c.mark ? `<span${attr("class", c.mark)} aria-hidden="true"></span>` : "";
           return (
             `${open}${attr("class", c.choice)}><span${attr("class", c.photo)} style="position:relative;overflow:hidden">` +
-            `<img src="${escapeHtml(assetUrl(ch.image.asset))}" alt="" decoding="async" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover${pos}"></span>` +
+            `<img src="${escapeHtml(assetUrl(ch.image.asset))}" alt="" decoding="async" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover${pos}">${mark}</span>` +
             `<span${attr("class", c.button)}>${text}</span></a>`
           );
         })

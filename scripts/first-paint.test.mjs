@@ -140,6 +140,7 @@ describe("first paint (D-156)", () => {
             prompt: "text-lg",
             choice: "gap-2",
             photo: "flex-1",
+            mark: "ring",
           },
         },
       },
@@ -159,7 +160,9 @@ describe("first paint (D-156)", () => {
     expect(picks).toContain(
       '<a id="first-paint-choice-cewek" data-choice="cewek" href="/cek-level?k=cewek" class="gap-2"><span class="flex-1" style="position:relative;overflow:hidden"><img src="/assets/assets/lanyard/f.webp"',
     );
-    expect(picks).toContain('object-position:50% 20%"></span><span class="rounded-full">');
+    expect(picks).toContain(
+      'object-position:50% 20%"><span class="ring" aria-hidden="true"></span></span><span class="rounded-full">',
+    );
     // The script is a file (CSP script-src 'self'), deferred, before the bundle in document order.
     const tag = `<script src="/${tapScriptFile()}" defer></script>`;
     expect(html.indexOf(tag)).toBeGreaterThan(html.indexOf("first-paint-cta"));
@@ -273,6 +276,8 @@ describe("first paint (D-156)", () => {
       "data-tap": "/cek-level",
       "data-beacon": "/api/x/event",
       "data-beacon-body": '{"event":"gas","detail":"static"}',
+      "data-touch-body": '{"event":"step"}',
+      "data-touch-prefix": "touch-s",
     };
     const link = (value) => {
       const a = { href: `/cek-level?k=${value}`, "data-choice": value };
@@ -325,6 +330,16 @@ describe("first paint (D-156)", () => {
     );
     // The page's tags ride along; the link's own choice wins over a stale one in the URL.
     expect(self.cowok.attrs.href).toBe("/cek-level?k=cowok&utm_source=meta&utm_content=ad5");
+    // A swipe and a touch the browser took press nothing and say why, once each (D-169).
+    on.get("touchstart")({ touches: [{ clientX: 0, clientY: 0 }], target: self.cewek, timeStamp: 1 });
+    on.get("touchend")({ changedTouches: [{ clientX: 0, clientY: 100 }], timeStamp: 50 });
+    on.get("touchstart")({ touches: [{ clientX: 0, clientY: 0 }], target: self.cowok, timeStamp: 60 });
+    on.get("touchcancel")({});
+    on.get("touchstart")({ touches: [{ clientX: 0, clientY: 0 }], target: self.cewek, timeStamp: 70 });
+    on.get("touchend")({ changedTouches: [{ clientX: 0, clientY: 120 }], timeStamp: 80 });
+    expect(win.__firstPaintTap).toBeUndefined();
+    const why = await bodies(beacons.splice(0));
+    expect(why.map((b) => b.detail)).toEqual(["touch-s-cewek-rej-moved-80", "touch-s-cowok-cancel"]);
     let prevented = false;
     on.get("touchstart")({ touches: [{ clientX: 0, clientY: 0 }], target: self.cewek, timeStamp: 1 });
     on.get("touchend")({
