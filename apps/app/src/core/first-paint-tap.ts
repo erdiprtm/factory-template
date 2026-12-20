@@ -5,3 +5,8 @@
 export function takeFirstPaintTap(_path: string): boolean {
   return false;
 }
+
+/** Native: never a tap (D-168). */
+export function takeFirstPaintPick(_path: string): { choice?: string } | null {
+  return null;
+}

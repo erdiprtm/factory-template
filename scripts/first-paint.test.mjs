@@ -119,6 +119,47 @@ describe("first paint (D-156)", () => {
     expect(html).toContain(
       `<p id="first-paint-note" class="text-center">Dengan lanjut, kamu setuju <a href="https://x.test/syarat/" target="_blank" rel="noopener">Syarat</a> &amp; <a href="https://x.test/privasi/" target="_blank" rel="noopener">Privasi</a> ${product.name}.</p>`,
     );
+    // Choices (D-168): one real link per choice, the prompt above, the product's own consent words.
+    const picks = firstPaintHtml(
+      indexHtml,
+      {
+        ...withCta,
+        cta: {
+          ...withCta.cta,
+          label: undefined,
+          prompt: "x.title",
+          param: "k",
+          clickwrapText: "x.pick",
+          choices: [
+            { value: "cowok", label: "x.title" },
+            { value: "cewek", label: "x.title", image: { asset: "lanyard/f.webp", position: "50% 20%" } },
+          ],
+          className: {
+            ...withCta.cta.className,
+            choices: "flex-row gap-3",
+            prompt: "text-lg",
+            choice: "gap-2",
+            photo: "flex-1",
+          },
+        },
+      },
+      { ...messages, "x.pick": "Dengan memilih, kamu setuju {terms} & {privacy}" },
+      product,
+      [],
+      { core, legal: { terms: "https://x.test/syarat/", privacy: "https://x.test/privasi/" } },
+    );
+    expect(picks).toContain('<div id="first-paint-cta" role="group" class="flex-row gap-3" data-tap="/cek-level"');
+    expect(picks).toContain(
+      '<a id="first-paint-choice-cowok" data-choice="cowok" href="/cek-level?k=cowok" class="rounded-full">',
+    );
+    expect(picks).toContain('<p class="text-lg">');
+    expect(picks).toContain('Dengan memilih, kamu setuju <a href="https://x.test/syarat/"');
+    expect(picks).not.toContain("<button");
+    // A choice with a photo: the photo and its button are one link.
+    expect(picks).toContain(
+      '<a id="first-paint-choice-cewek" data-choice="cewek" href="/cek-level?k=cewek" class="gap-2"><span class="flex-1" style="position:relative;overflow:hidden"><img src="/assets/assets/lanyard/f.webp"',
+    );
+    expect(picks).toContain('object-position:50% 20%"></span><span class="rounded-full">');
     // The script is a file (CSP script-src 'self'), deferred, before the bundle in document order.
     const tag = `<script src="/${tapScriptFile()}" defer></script>`;
     expect(html.indexOf(tag)).toBeGreaterThan(html.indexOf("first-paint-cta"));
@@ -182,7 +223,7 @@ describe("first paint (D-156)", () => {
       return up.defaultPrevented;
     };
     return {
-      tap: () => on.get("click")?.(),
+      tap: () => on.get("click")?.({ target: button, preventDefault: () => {} }),
       touchTap,
       fire,
       listeners,
@@ -225,6 +266,80 @@ describe("first paint (D-156)", () => {
     expect(t.touchTap()).toBe(true); // the click that may follow is cancelled
     expect(t.win.__firstPaintTap).toMatchObject({ id: "/cek-level" });
     expect(t.attrs["aria-busy"]).toBe("true");
+  });
+
+  it("choices: real links with the page's query; a tap stays for the app with its choice (D-168)", async () => {
+    const attrs = {
+      "data-tap": "/cek-level",
+      "data-beacon": "/api/x/event",
+      "data-beacon-body": '{"event":"gas","detail":"static"}',
+    };
+    const link = (value) => {
+      const a = { href: `/cek-level?k=${value}`, "data-choice": value };
+      return {
+        getAttribute: (k) => a[k] ?? null,
+        setAttribute: (k, v) => {
+          a[k] = v;
+        },
+        contains: (el) => el === self[value],
+        attrs: a,
+      };
+    };
+    const self = {};
+    self.cowok = link("cowok");
+    self.cewek = link("cewek");
+    for (const v of ["cowok", "cewek"]) self[v].closest = (q) => (q === "a[data-choice]" ? self[v] : null);
+    const on = new Map();
+    const group = {
+      getAttribute: (k) => attrs[k] ?? null,
+      setAttribute: () => {},
+      addEventListener: (type, fn) => on.set(type, fn),
+      querySelectorAll: () => [self.cowok, self.cewek],
+      contains: (el) => el === self.cowok || el === self.cewek,
+    };
+    const beacons = [];
+    const win = { addEventListener: () => {}, removeEventListener: () => {} };
+    const url = new URL("https://x.test/cek-level?utm_source=meta&utm_content=ad5&k=zzz");
+    new Function(
+      "document",
+      "window",
+      "localStorage",
+      "location",
+      "navigator",
+      "crypto",
+      "fetch",
+      "setTimeout",
+      TAP_SCRIPT,
+    )(
+      {
+        getElementById: (id) => (id === "first-paint-cta" ? group : id === "first-paint" ? {} : null),
+        elementFromPoint: () => self.cewek,
+      },
+      win,
+      { getItem: () => null, setItem: () => {} },
+      { search: url.search, pathname: url.pathname, href: url.href },
+      { sendBeacon: (u, blob) => beacons.push({ u, blob }) > 0 },
+      crypto,
+      () => Promise.resolve(),
+      () => 0,
+    );
+    // The page's tags ride along; the link's own choice wins over a stale one in the URL.
+    expect(self.cowok.attrs.href).toBe("/cek-level?k=cowok&utm_source=meta&utm_content=ad5");
+    let prevented = false;
+    on.get("touchstart")({ touches: [{ clientX: 0, clientY: 0 }], target: self.cewek, timeStamp: 1 });
+    on.get("touchend")({
+      changedTouches: [{ clientX: 2, clientY: 0 }],
+      timeStamp: 90,
+      cancelable: true,
+      preventDefault: () => {
+        prevented = true;
+      },
+    });
+    expect(prevented).toBe(true);
+    expect(win.__firstPaintTap).toMatchObject({ id: "/cek-level", choice: "cewek" });
+    expect(self.cewek.attrs["aria-busy"]).toBe("true");
+    const [sent] = await bodies(beacons);
+    expect(sent).toMatchObject({ event: "gas", detail: "static-cewek", utm_content: "ad5" });
   });
 
   it("reports each kind of touch on the static page once, until the app replaces it (D-166)", async () => {
