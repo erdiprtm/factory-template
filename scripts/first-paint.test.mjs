@@ -134,16 +134,17 @@ describe("first paint (D-156)", () => {
   // Runs the button's script against a fake page; returns what it did.
   function runTap({ href = "https://x.test/cek-level", stored = null, attrs = {}, note = true } = {}) {
     const a = { "data-tap": "/cek-level", "data-busy": "Memuat…", ...attrs };
-    let onClick = () => {};
+    const on = new Map();
+    const inside = {};
+    let under = inside;
     const button = {
+      contains: (el) => el === inside,
       firstChild: { textContent: "Mulai" },
       getAttribute: (k) => a[k] ?? null,
       setAttribute: (k, v) => {
         a[k] = v;
       },
-      addEventListener: (_type, fn) => {
-        onClick = fn;
-      },
+      addEventListener: (type, fn) => on.set(type, fn),
     };
     const noteEl = { textContent: "Dengan lanjut…", offsetHeight: 40, style: {} };
     const store = new Map(stored ? [["factory.touch", JSON.stringify(stored)]] : []);
@@ -157,6 +158,7 @@ describe("first paint (D-156)", () => {
     const url = new URL(href);
     new Function("document", "window", "localStorage", "location", "navigator", "crypto", "fetch", TAP_SCRIPT)(
       {
+        elementFromPoint: () => under,
         getElementById: (id) =>
           id === "first-paint-cta" ? button : id === "first-paint" ? (page.replaced ? null : {}) : note ? noteEl : null,
       },
@@ -168,7 +170,30 @@ describe("first paint (D-156)", () => {
       () => Promise.resolve(),
     );
     const fire = (type, closest = () => null) => listeners.get(type)?.({ type, target: { closest } });
-    return { tap: () => onClick(), fire, listeners, page, win, attrs: a, button, noteEl, store, beacons };
+    // A finger on the button: down at (0,0), up at (dx,0); `off` lifts it somewhere else.
+    const touchTap = ({ dx = 0, off = false } = {}) => {
+      on.get("touchstart")?.({ touches: [{ clientX: 0, clientY: 0 }] });
+      under = off ? {} : inside;
+      const up = { cancelable: true, defaultPrevented: false, changedTouches: [{ clientX: dx, clientY: 0 }] };
+      up.preventDefault = () => {
+        up.defaultPrevented = true;
+      };
+      on.get("touchend")?.(up);
+      return up.defaultPrevented;
+    };
+    return {
+      tap: () => on.get("click")?.(),
+      touchTap,
+      fire,
+      listeners,
+      page,
+      win,
+      attrs: a,
+      button,
+      noteEl,
+      store,
+      beacons,
+    };
   }
   const bodies = async (beacons) =>
     Promise.all(beacons.map(async (x) => ({ u: x.u, ...JSON.parse(await x.blob.text()) })));
@@ -191,6 +216,17 @@ describe("first paint (D-156)", () => {
     expect(story.noteEl.style.minHeight).toBe("40px");
   });
 
+  it("a touch that ends on the button presses it at touchend, without the click (D-167)", () => {
+    const dragged = runTap();
+    expect(dragged.touchTap({ dx: 40 })).toBe(false);
+    expect(dragged.touchTap({ off: true })).toBe(false);
+    expect(dragged.win.__firstPaintTap).toBeUndefined();
+    const t = runTap();
+    expect(t.touchTap()).toBe(true); // the click that may follow is cancelled
+    expect(t.win.__firstPaintTap).toMatchObject({ id: "/cek-level" });
+    expect(t.attrs["aria-busy"]).toBe("true");
+  });
+
   it("reports each kind of touch on the static page once, until the app replaces it (D-166)", async () => {
     const attrs = {
       "data-beacon": "/api/x/event",
@@ -204,6 +240,7 @@ describe("first paint (D-156)", () => {
     t.fire("scroll");
     t.fire("touchstart", on("#first-paint-cta"));
     t.fire("pointerdown", on("#first-paint-cta")); // the same tap: one event
+    t.fire("touchend", on("#first-paint-cta"));
     t.fire("pointerdown", on("#first-paint img"));
     t.fire("pointerdown", on("a"));
     t.page.replaced = true;
@@ -212,6 +249,7 @@ describe("first paint (D-156)", () => {
     expect(got.map((b) => `${b.event}:${b.detail}`)).toEqual([
       "step:touch-s-other-scroll",
       "step:touch-s-cta-tap",
+      "step:touch-s-cta-up",
       "step:touch-s-photo-tap",
       "step:touch-s-link-tap",
     ]);
