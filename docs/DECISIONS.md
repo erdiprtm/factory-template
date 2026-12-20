@@ -3135,3 +3135,7 @@ Myna Fit's `pnpm verify` failed twice for reasons that weren't bugs, on a laptop
 ## D-169: The static page says why a touch pressed nothing; a choice's photo can carry a mark (2026-12-20)
 - **Why (lolostes, Erdi).** Real ad visitors touched page 1's choices but none picked. The app logged why (swipes over 80 px, touches the browser took), but the static page only logged "tap"/"up". And big photos read as a feed image, not as something to pick.
 - **How.** `first-paint-tap.js` sends, once per reason, with the touch beacon (`cta.beacon.touch`): `<prefix>-<what>-rej-moved-<20|40|80|160>` (a drag over 20 px, bucketed like the app's), `-rej-long-<s>` (held over 2 s), `-rej-off` (lifted off it), and `-cancel` (touchcancel: the browser took the touch). `cta.className.mark`: an empty `<span aria-hidden>` over each choice's photo (a ring, a chip), styled by the product.
+
+## D-170: The static page measures a touch on the screen, and allows 40 px within 1 s (2026-12-20)
+- **Why (lolostes).** In Facebook's and Instagram's browsers the page can shift under a still finger (their bar hides or shows). That moves clientX/Y but not screenX/Y, so a tap could read as an 80+ px drag.
+- **How.** `first-paint-tap.js` measures movement with `screenX/Y` (client coordinates where those are missing). A press is up to 20 px within 2 s (as before), or up to 40 px within 1 s, still ending on the same button or choice. Rejections keep their D-169 names, bucketed by the screen distance.
