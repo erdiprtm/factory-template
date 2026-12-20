@@ -128,6 +128,7 @@ const EXTRA_CSS =
   "@media (prefers-reduced-motion:reduce){#first-paint button,#first-paint button>span::before{animation:none}}" +
   "#first-paint a{color:inherit;text-decoration:underline}" +
   // D-168: choices are links that look like buttons, pressed under the finger.
+  '#first-paint-cta[role="group"]{flex-direction:row}:where(#first-paint a[data-choice]){font-weight:700}' +
   "#first-paint a[data-choice]{display:flex;flex-direction:column;flex:1 1 0;text-decoration:none;-webkit-tap-highlight-color:transparent;transition:transform .08s ease-out}" +
   '#first-paint a[data-choice]:active,#first-paint a[data-choice][aria-busy="true"]{transform:scale(.96)}' +
   '#first-paint a[data-choice][aria-busy="true"]{opacity:.85}' +
