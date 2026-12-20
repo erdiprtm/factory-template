@@ -4,6 +4,9 @@ Progress log, newest entry on top.
 
 ---
 
+## 2026-12-20: The static page measures a touch on the screen (D-170)
+- In-app browsers can shift the page under a still finger; a press is ≤20 px in 2 s or ≤40 px in 1 s on the screen.
+
 ## 2026-12-20: The static page says why a touch pressed nothing; choice photos can carry a mark (D-169)
 - `touch-s-<what>-rej-moved-N / rej-long-N / rej-off / cancel`, and `cta.className.mark`.
 

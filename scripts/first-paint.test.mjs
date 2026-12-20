@@ -262,7 +262,7 @@ describe("first paint (D-156)", () => {
 
   it("a touch that ends on the button presses it at touchend, without the click (D-167)", () => {
     const dragged = runTap();
-    expect(dragged.touchTap({ dx: 40 })).toBe(false);
+    expect(dragged.touchTap({ dx: 60 })).toBe(false); // up to 40 px within 1 s is still a tap (D-170)
     expect(dragged.touchTap({ off: true })).toBe(false);
     expect(dragged.win.__firstPaintTap).toBeUndefined();
     const t = runTap();
@@ -340,6 +340,22 @@ describe("first paint (D-156)", () => {
     expect(win.__firstPaintTap).toBeUndefined();
     const why = await bodies(beacons.splice(0));
     expect(why.map((b) => b.detail)).toEqual(["touch-s-cewek-rej-moved-80", "touch-s-cowok-cancel"]);
+    // The page shifted 100 px under a still finger (an in-app browser's bar): still a tap (D-170).
+    on.get("touchstart")({
+      touches: [{ clientX: 0, clientY: 300, screenX: 0, screenY: 400 }],
+      target: self.cewek,
+      timeStamp: 90,
+    });
+    on.get("touchend")({
+      changedTouches: [{ clientX: 0, clientY: 200, screenX: 0, screenY: 400 }],
+      timeStamp: 150,
+      cancelable: true,
+      preventDefault: () => {},
+    });
+    expect(win.__firstPaintTap).toMatchObject({ choice: "cewek" });
+    delete win.__firstPaintTap;
+    delete self.cewek.attrs["aria-busy"];
+    beacons.splice(0);
     let prevented = false;
     on.get("touchstart")({ touches: [{ clientX: 0, clientY: 0 }], target: self.cewek, timeStamp: 1 });
     on.get("touchend")({

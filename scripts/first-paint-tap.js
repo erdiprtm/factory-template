@@ -123,14 +123,24 @@
   });
   // A touch that starts and ends on the button (or the same choice) presses at touchend (D-167):
   // Facebook's in-app browser on Android often never sends the click after a touch. The click that
-  // may follow is cancelled. A drag (more than 20 px) or a touch longer than 2 s presses nothing.
+  // may follow is cancelled. A tap is up to 20 px within 2 s, or up to 40 px within 1 s (D-170),
+  // measured on the screen (screenX/Y): in-app browsers can shift the page under a still finger
+  // (their bar hides or shows), which moves clientX/Y. More is a drag and presses nothing.
   let down = null;
+  function pt(t) {
+    return {
+      x: t.clientX,
+      y: t.clientY,
+      sx: Number.isFinite(t.screenX) ? t.screenX : t.clientX,
+      sy: Number.isFinite(t.screenY) ? t.screenY : t.clientY,
+    };
+  }
   b.addEventListener(
     "touchstart",
     (e) => {
       const p = e.touches.length === 1 ? e.touches[0] : null;
       const el = p ? target(e.target) : null;
-      down = el ? { x: p.clientX, y: p.clientY, at: e.timeStamp, el } : null;
+      down = el ? Object.assign(pt(p), { at: e.timeStamp, el }) : null;
     },
     { passive: true },
   );
@@ -159,12 +169,16 @@
       down = null;
       const p = e.changedTouches[0];
       if (!d || !p) return;
-      const moved = Math.hypot(p.clientX - d.x, p.clientY - d.y);
-      if (moved > 20) return reject(d.el, `rej-moved-${moved > 160 ? 160 : moved > 80 ? 80 : moved > 40 ? 40 : 20}`);
-      const held = e.timeStamp - d.at;
-      if (held > 2000) return reject(d.el, `rej-long-${Math.min(9, Math.round(held / 1000))}`);
-      const under = document.elementFromPoint(p.clientX, p.clientY);
-      if (!under || !d.el.contains(under)) return reject(d.el, "rej-off");
+      const q = pt(p);
+      const moved = Math.hypot(q.sx - d.sx, q.sy - d.sy);
+      const held = e.timeStamp - d.at || 0;
+      const under = document.elementFromPoint(q.x, q.y);
+      const on = !!under && d.el.contains(under);
+      if (!on || !((moved <= 20 && held <= 2000) || (moved <= 40 && held <= 1000))) {
+        if (moved > 20) return reject(d.el, `rej-moved-${moved > 160 ? 160 : moved > 80 ? 80 : moved > 40 ? 40 : 20}`);
+        if (held > 2000) return reject(d.el, `rej-long-${Math.min(9, Math.round(held / 1000))}`);
+        return reject(d.el, "rej-off");
+      }
       if (e.cancelable) e.preventDefault();
       press(d.el);
     },
