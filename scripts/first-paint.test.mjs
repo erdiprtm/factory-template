@@ -119,6 +119,18 @@ describe("first paint (D-156)", () => {
     expect(html).toContain(
       `<p id="first-paint-note" class="text-center">Dengan lanjut, kamu setuju <a href="https://x.test/syarat/" target="_blank" rel="noopener">Syarat</a> &amp; <a href="https://x.test/privasi/" target="_blank" rel="noopener">Privasi</a> ${product.name}.</p>`,
     );
+    const withIcon = firstPaintHtml(
+      indexHtml,
+      { ...withCta, cta: { ...withCta.cta, busyNote: "x.title", busyIcon: "lolo.png" } },
+      messages,
+      product,
+      [],
+      { core, assetUrl: (a) => `/assets/assets/${a.replace(".png", ".f00.png")}` },
+    );
+    expect(withIcon).toContain(
+      '<img id="first-paint-busy-icon" src="/assets/assets/lolo.f00.png" alt="" width="22" height="22" hidden>',
+    );
+    expect(withIcon).toContain("#first-paint button:active{transform:scale(.96)}");
     // The script is a file (CSP script-src 'self'), deferred, before the bundle in document order.
     const tag = `<script src="/${tapScriptFile()}" defer></script>`;
     expect(html.indexOf(tag)).toBeGreaterThan(html.indexOf("first-paint-cta"));
@@ -132,7 +144,7 @@ describe("first paint (D-156)", () => {
   });
 
   // Runs the button's script against a fake page; returns what it did.
-  function runTap({ href = "https://x.test/cek-level", stored = null, attrs = {}, note = true } = {}) {
+  function runTap({ href = "https://x.test/cek-level", stored = null, attrs = {}, note = true, icon = false } = {}) {
     const a = { "data-tap": "/cek-level", "data-busy": "Memuat…", ...attrs };
     const on = new Map();
     const inside = {};
@@ -146,7 +158,16 @@ describe("first paint (D-156)", () => {
       },
       addEventListener: (type, fn) => on.set(type, fn),
     };
-    const noteEl = { textContent: "Dengan lanjut…", offsetHeight: 40, style: {} };
+    const noteEl = {
+      textContent: "Dengan lanjut…",
+      offsetHeight: 40,
+      style: {},
+      firstChild: null,
+      insertBefore(el) {
+        this.firstChild = el;
+      },
+    };
+    const iconEl = { hidden: true };
     const store = new Map(stored ? [["factory.touch", JSON.stringify(stored)]] : []);
     const beacons = [];
     const listeners = new Map();
@@ -160,7 +181,19 @@ describe("first paint (D-156)", () => {
       {
         elementFromPoint: () => under,
         getElementById: (id) =>
-          id === "first-paint-cta" ? button : id === "first-paint" ? (page.replaced ? null : {}) : note ? noteEl : null,
+          id === "first-paint-cta"
+            ? button
+            : id === "first-paint"
+              ? page.replaced
+                ? null
+                : {}
+              : id === "first-paint-busy-icon"
+                ? icon
+                  ? iconEl
+                  : null
+                : note
+                  ? noteEl
+                  : null,
       },
       win,
       { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) },
@@ -191,6 +224,7 @@ describe("first paint (D-156)", () => {
       attrs: a,
       button,
       noteEl,
+      iconEl,
       store,
       beacons,
     };
@@ -198,7 +232,7 @@ describe("first paint (D-156)", () => {
   const bodies = async (beacons) =>
     Promise.all(beacons.map(async (x) => ({ u: x.u, ...JSON.parse(await x.blob.text()) })));
 
-  it("the button's script marks the first tap for the app and shows it pressed", () => {
+  it("the button's script marks the first tap for the app and shows it pressed", async () => {
     const plain = runTap({ note: false });
     plain.tap();
     const first = plain.win.__firstPaintTap;
@@ -208,12 +242,23 @@ describe("first paint (D-156)", () => {
     expect(plain.attrs["aria-busy"]).toBe("true");
     expect(plain.button.firstChild.textContent).toBe("Memuat…");
     expect(plain.beacons).toEqual([]);
-    // With a busy line: the label stays, the line under it changes and keeps its height.
-    const story = runTap({ attrs: { "data-busy-note": "Lolo lagi nyiapin kartumu…" } });
+    // With a busy line: the label stays; 300 ms later (D-167) the line under it changes, keeps its
+    // height, and its icon shows in front of it.
+    const story = runTap({ attrs: { "data-busy-note": "Bentar ya, Kak…" }, icon: true });
     story.tap();
     expect(story.button.firstChild.textContent).toBe("Mulai");
-    expect(story.noteEl.textContent).toBe("Lolo lagi nyiapin kartumu…");
+    expect(story.noteEl.textContent).toBe("Dengan lanjut…");
+    await new Promise((r) => setTimeout(r, 350));
+    expect(story.noteEl.textContent).toBe("Bentar ya, Kak…");
     expect(story.noteEl.style.minHeight).toBe("40px");
+    expect(story.iconEl.hidden).toBe(false);
+    expect(story.noteEl.firstChild).toBe(story.iconEl);
+    // The app took over within 300 ms: the page is left alone.
+    const quick = runTap({ attrs: { "data-busy-note": "Bentar ya, Kak…" } });
+    quick.tap();
+    quick.page.replaced = true;
+    await new Promise((r) => setTimeout(r, 350));
+    expect(quick.noteEl.textContent).toBe("Dengan lanjut…");
   });
 
   it("a touch that ends on the button presses it at touchend, without the click (D-167)", () => {
@@ -320,7 +365,7 @@ describe("first paint (D-156)", () => {
       {
         path: "/b",
         title: "x.title",
-        cta: { label: "x.cta", busyNote: "no.busy", beacon: { url: "https://evil.test/x" } },
+        cta: { label: "x.cta", busyNote: "no.busy", busyIcon: "lolo.svg", beacon: { url: "https://evil.test/x" } },
       },
       {
         path: "/t",
@@ -342,6 +387,7 @@ describe("first paint (D-156)", () => {
     expect(error).toContain('- /img: no message "no.cta"');
     expect(error).toContain("- /img: image.asset is a file under apps/app/assets");
     expect(error).toContain('- /b: no message "no.busy"');
+    expect(error).toContain("- /b: cta.busyIcon is a .png or .webp under apps/app/assets");
     expect(error).toContain("- /b: cta.beacon.url is one of this app's own /api/ paths");
     expect(error).toContain("- /t: cta.beacon.touch.detailPrefix is up to 16 of a-z 0-9 _ -");
     expect(() => checkFirstPaints([entry], messages)).not.toThrow();

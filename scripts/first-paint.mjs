@@ -69,6 +69,8 @@ export function checkFirstPaints(entries, messages) {
       problems.push(`${e.path}: cta.beacon.touch.detailPrefix is up to 16 of a-z 0-9 _ -`);
     if (e.cta?.beacon && !/^\/api\/[a-z0-9/_-]+$/.test(e.cta.beacon.url ?? ""))
       problems.push(`${e.path}: cta.beacon.url is one of this app's own /api/ paths`);
+    if (e.cta?.busyIcon !== undefined && !/^[a-z0-9_/-]+\.(webp|png)$/i.test(e.cta.busyIcon))
+      problems.push(`${e.path}: cta.busyIcon is a .png or .webp under apps/app/assets, like "lolo.png"`);
     if (e.image && !/^[a-z0-9_/-]+\.(webp|png|jpe?g|avif)$/i.test(e.image.asset ?? ""))
       problems.push(`${e.path}: image.asset is a file under apps/app/assets, like "lanyard/hero.webp"`);
   }
@@ -118,7 +120,11 @@ const EXTRA_CSS =
   '#first-paint button[aria-busy="true"]>span::before{content:"";position:absolute;left:-24px;top:50%;width:14px;height:14px;margin-top:-9px;' +
   "border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:fp-spin .9s linear infinite}" +
   "@keyframes fp-spin{to{transform:rotate(360deg)}}@keyframes fp-press{50%{transform:scale(.97)}}" +
-  "@media (prefers-reduced-motion:reduce){#first-paint button,#first-paint button>span::before{animation:none}}" +
+  // D-167: pressed under the finger at once, and the busy line's icon bouncing (transform only).
+  "#first-paint button{transition:transform .08s ease-out}#first-paint button:active{transform:scale(.96)}" +
+  "#first-paint-busy-icon{display:inline-block;width:22px;height:22px;margin-right:6px;vertical-align:-6px;animation:fp-bounce .45s ease-in-out infinite alternate}" +
+  "#first-paint-busy-icon[hidden]{display:none}@keyframes fp-bounce{to{transform:translateY(-5px)}}" +
+  "@media (prefers-reduced-motion:reduce){#first-paint button,#first-paint button>span::before,#first-paint-busy-icon{animation:none;transition:none}}" +
   "#first-paint a{color:inherit;text-decoration:underline}";
 
 const attr = (name, value) => (value ? ` ${name}="${escapeHtml(value)}"` : "");
@@ -138,7 +144,7 @@ function imageHtml(entry, { assetUrl = (a) => `/assets/assets/${a}` } = {}) {
  * The main button (D-165) and, with `clickwrap`, core's consent line under it with both links
  * (the same words and documents as core's ClickwrapLine).
  */
-function ctaHtml(entry, messages, product, { core = {}, legal = {} } = {}) {
+function ctaHtml(entry, messages, product, { core = {}, legal = {}, assetUrl = (a) => `/assets/assets/${a}` } = {}) {
   const cta = entry.cta;
   if (!cta) return "";
   const c = cta.className ?? {};
@@ -167,7 +173,11 @@ function ctaHtml(entry, messages, product, { core = {}, legal = {} } = {}) {
     `${attr("data-beacon", cta.beacon?.url)}${attr("data-beacon-body", cta.beacon ? JSON.stringify(cta.beacon.body ?? {}) : "")}` +
     `${attr("data-touch-body", cta.beacon?.touch ? JSON.stringify(cta.beacon.touch.body ?? {}) : "")}` +
     `${attr("data-touch-prefix", cta.beacon?.touch?.detailPrefix)}>` +
-    `<span${attr("class", c.text)}>${escapeHtml(messages[cta.label])}</span></button>${noteHtml}</div>` +
+    `<span${attr("class", c.text)}>${escapeHtml(messages[cta.label])}</span></button>${noteHtml}` +
+    (cta.busyIcon && cta.busyNote
+      ? `<img id="first-paint-busy-icon" src="${escapeHtml(assetUrl(cta.busyIcon))}" alt="" width="22" height="22" hidden>`
+      : "") +
+    "</div>" +
     `<script src="/${tapScriptFile()}" defer></script>`
   );
 }

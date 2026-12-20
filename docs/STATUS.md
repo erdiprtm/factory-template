@@ -5,7 +5,7 @@ Progress log, newest entry on top.
 ---
 
 ## 2026-12-20: The first paint's button presses at touchend (D-167)
-- Facebook's Android in-app browser often drops the click after a touch; the static button now presses when the finger lifts on it.
+- Facebook's Android in-app browser often drops the click after a touch; the static button now presses when the finger lifts on it, scales under the finger, and can show a bouncing icon with its busy line after 300 ms (`cta.busyIcon`).
 
 ## 2026-12-20: First paint can report touches before the app loads (D-166)
 - `cta.beacon.touch`: each kind of touch on the static page (button, link, photo, other; tap, scroll, key) is sent once with the same anonId the app will use.

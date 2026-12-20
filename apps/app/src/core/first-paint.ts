@@ -46,6 +46,12 @@ export type FirstPaint = {
     label: FirstPaintKey;
     clickwrap?: boolean;
     busyNote?: FirstPaintKey;
+    /**
+     * A small picture before `busyNote` (D-167), bouncing unless reduced motion: a .png or .webp under
+     * apps/app/assets that the app imports. The line and the picture show 300 ms after the tap, if the
+     * app hasn't taken over by then.
+     */
+    busyIcon?: string;
     beacon?: {
       url: `/api/${string}`;
       body?: Record<string, string>;
