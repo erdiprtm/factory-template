@@ -41,9 +41,22 @@ export type FirstPaint = {
    * app's own /api/ paths: `body` plus the device's first touch (anonId, utm_source, utm_campaign,
    * utm_content), which the script creates as core/attribution does when the device has none, so the
    * app keeps it. Classes: `footer` the bar around it, `button`, `text`, `note`.
+   *
+   * Choices (D-168): with `choices` the button becomes one real link per choice, side by side in
+   * `className.choices`, each styled `button`/`text`: `<a href="<path>?<param>=<value>">`. It works
+   * with no script at all; the script adds this page's query (ad tags) to it and keeps a tap on the
+   * page for the app (`takeFirstPaintPick(path).choice`, core/first-paint-tap), and follows the link
+   * if the app hasn't taken over 10 s later. The beacon's detail gets "-<value>" (or is the value).
+   * `prompt` is a line above (class `prompt`); `clickwrapText` a product message with {terms} and
+   * {privacy} for the consent line instead of core's.
    */
   cta?: {
-    label: FirstPaintKey;
+    /** The button's text; unused with `choices`. */
+    label?: FirstPaintKey;
+    choices?: { value: string; label: FirstPaintKey }[];
+    param?: string;
+    prompt?: FirstPaintKey;
+    clickwrapText?: FirstPaintKey;
     clickwrap?: boolean;
     busyNote?: FirstPaintKey;
     beacon?: {
@@ -55,6 +68,13 @@ export type FirstPaint = {
        */
       touch?: { body?: Record<string, string>; detailPrefix: string };
     };
-    className?: { footer?: string; button?: string; text?: string; note?: string };
+    className?: {
+      footer?: string;
+      button?: string;
+      text?: string;
+      note?: string;
+      prompt?: string;
+      choices?: string;
+    };
   };
 };

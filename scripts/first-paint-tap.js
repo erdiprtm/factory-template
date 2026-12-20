@@ -69,33 +69,68 @@
     );
   }
 
-  function press() {
+  // With choices (D-168) #first-paint-cta is a group of real links (a[data-choice]): each works with
+  // no script at all (it opens the screen with ?<param>=<value>). Here they also carry this page's
+  // own query (ad tags), and a tap stays on the page for the app to take over, like the button.
+  const choices = b.querySelectorAll ? b.querySelectorAll("a[data-choice]") : [];
+  for (let i = 0; i < choices.length; i++) {
+    try {
+      const u = new URL(choices[i].getAttribute("href"), location.href);
+      const q = new URLSearchParams(location.search);
+      q.forEach((v, k) => {
+        if (!u.searchParams.has(k)) u.searchParams.set(k, v);
+      });
+      choices[i].setAttribute("href", u.pathname + u.search);
+    } catch (_e) {}
+  }
+  function target(el) {
+    if (!choices.length) return b;
+    const c = el && el.closest ? el.closest("a[data-choice]") : null;
+    return c && b.contains(c) ? c : null;
+  }
+
+  function press(el) {
     if (window.__firstPaintTap) return;
+    const choice = el.getAttribute("data-choice");
     window.__firstPaintTap = { id: b.getAttribute("data-tap"), at: Date.now() };
-    b.setAttribute("aria-busy", "true");
+    if (choice) window.__firstPaintTap.choice = choice;
+    el.setAttribute("aria-busy", "true");
     const note = document.getElementById("first-paint-note");
     const busyNote = b.getAttribute("data-busy-note");
     if (busyNote && note) {
       note.style.minHeight = `${note.offsetHeight}px`;
       note.textContent = busyNote;
-    } else {
+    } else if (!choice) {
       const label = b.getAttribute("data-busy");
       if (label && b.firstChild) b.firstChild.textContent = label;
     }
     try {
-      send(JSON.parse(b.getAttribute("data-beacon-body") || "{}"));
+      const body = JSON.parse(b.getAttribute("data-beacon-body") || "{}");
+      if (choice) body.detail = body.detail ? `${body.detail}-${choice}` : choice;
+      send(body);
     } catch (_e) {}
+    // A choice whose app never comes (10 s): follow the link after all.
+    if (choice)
+      setTimeout(() => {
+        if (document.getElementById("first-paint")) location.href = el.getAttribute("href");
+      }, 10000);
   }
-  b.addEventListener("click", press);
-  // A touch that starts and ends on the button presses at touchend (D-167): Facebook's in-app
-  // browser on Android often never sends the click after a touch. The click that may follow is
-  // cancelled. A drag (more than 12 px) or a touch longer than 2 s presses nothing.
+  b.addEventListener("click", (e) => {
+    const el = target(e.target);
+    if (!el) return;
+    if (choices.length) e.preventDefault();
+    press(el);
+  });
+  // A touch that starts and ends on the button (or the same choice) presses at touchend (D-167):
+  // Facebook's in-app browser on Android often never sends the click after a touch. The click that
+  // may follow is cancelled. A drag (more than 20 px) or a touch longer than 2 s presses nothing.
   let down = null;
   b.addEventListener(
     "touchstart",
     (e) => {
       const p = e.touches.length === 1 ? e.touches[0] : null;
-      down = p ? { x: p.clientX, y: p.clientY, at: Date.now() } : null;
+      const el = p ? target(e.target) : null;
+      down = el ? { x: p.clientX, y: p.clientY, at: e.timeStamp, el } : null;
     },
     { passive: true },
   );
@@ -108,11 +143,11 @@
       const d = down;
       down = null;
       const p = e.changedTouches[0];
-      if (!d || !p || Math.hypot(p.clientX - d.x, p.clientY - d.y) > 12 || Date.now() - d.at > 2000) return;
+      if (!d || !p || Math.hypot(p.clientX - d.x, p.clientY - d.y) > 20 || e.timeStamp - d.at > 2000) return;
       const under = document.elementFromPoint(p.clientX, p.clientY);
-      if (!under || !b.contains(under)) return;
+      if (!under || !d.el.contains(under)) return;
       if (e.cancelable) e.preventDefault();
-      press();
+      press(d.el);
     },
     { passive: false },
   );
@@ -135,6 +170,8 @@
   };
   function what(el) {
     if (!el || !el.closest) return "other";
+    const c = el.closest("a[data-choice]");
+    if (c) return c.getAttribute("data-choice");
     if (el.closest("#first-paint-cta")) return "cta";
     if (el.closest("a")) return "link";
     if (el.closest("#first-paint img, #first-paint-photo")) return "photo";
