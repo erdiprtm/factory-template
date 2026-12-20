@@ -69,7 +69,7 @@
     );
   }
 
-  b.addEventListener("click", () => {
+  function press() {
     if (window.__firstPaintTap) return;
     window.__firstPaintTap = { id: b.getAttribute("data-tap"), at: Date.now() };
     b.setAttribute("aria-busy", "true");
@@ -85,15 +85,54 @@
     try {
       send(JSON.parse(b.getAttribute("data-beacon-body") || "{}"));
     } catch (_e) {}
+  }
+  b.addEventListener("click", press);
+  // A touch that starts and ends on the button presses at touchend (D-167): Facebook's in-app
+  // browser on Android often never sends the click after a touch. The click that may follow is
+  // cancelled. A drag (more than 12 px) or a touch longer than 2 s presses nothing.
+  let down = null;
+  b.addEventListener(
+    "touchstart",
+    (e) => {
+      const p = e.touches.length === 1 ? e.touches[0] : null;
+      down = p ? { x: p.clientX, y: p.clientY, at: Date.now() } : null;
+    },
+    { passive: true },
+  );
+  b.addEventListener("touchcancel", () => {
+    down = null;
   });
+  b.addEventListener(
+    "touchend",
+    (e) => {
+      const d = down;
+      down = null;
+      const p = e.changedTouches[0];
+      if (!d || !p || Math.hypot(p.clientX - d.x, p.clientY - d.y) > 12 || Date.now() - d.at > 2000) return;
+      const under = document.elementFromPoint(p.clientX, p.clientY);
+      if (!under || !b.contains(under)) return;
+      if (e.cancelable) e.preventDefault();
+      press();
+    },
+    { passive: false },
+  );
 
   // With data-touch-body: each kind of touch on this static page, once (D-166): what was touched
-  // (cta = this button, link, photo, other) and how (tap, scroll, key), as detail
+  // (cta = this button, link, photo, other) and how (tap, up = finger lifted, click, scroll, key; up
+  // and click since D-167), as detail
   // "<data-touch-prefix>-<what>-<how>". It stops once the app has replaced the page.
   const touchBody = b.getAttribute("data-touch-body");
   if (!touchBody) return;
   const seen = {};
-  const kinds = { pointerdown: "tap", touchstart: "tap", wheel: "scroll", scroll: "scroll", keydown: "key" };
+  const kinds = {
+    pointerdown: "tap",
+    touchstart: "tap",
+    touchend: "up",
+    click: "click",
+    wheel: "scroll",
+    scroll: "scroll",
+    keydown: "key",
+  };
   function what(el) {
     if (!el || !el.closest) return "other";
     if (el.closest("#first-paint-cta")) return "cta";
