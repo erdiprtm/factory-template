@@ -4,6 +4,9 @@ Progress log, newest entry on top.
 
 ---
 
+## 2026-12-21: gen-theme test holds in a product that sets `seo` (D-171 fix)
+- The name and tagline fallback cases pass `seo: undefined`, so a product's own search title doesn't fail them.
+
 ## 2026-12-21: App search title and description; first paint flip tag (D-171)
 - `product.seo` sets the app's <title> and description; first paint `tag` draws a split-flap + highlighter line under the body.
 
