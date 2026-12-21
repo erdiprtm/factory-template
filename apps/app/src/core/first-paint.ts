@@ -22,14 +22,14 @@ export type FirstPaint = {
    * that turns `from` into `to` once on load), then `mark` with a highlighter that sweeps in behind
    * it. About 1 s, CSS only, the final size reserved from the start (the two flip words share one
    * cell), nothing else on the page moves; reduced motion shows the end state. `className.tag` the
-   * line, `className.mark` the highlighter (e.g. "bg-accent"). The app shows the end state once this
+   * line, `className.mark` the highlighter (e.g. "bg-accent"), `markText` the marked word's colour. The app shows the end state once this
    * page was seen, so the animation plays once.
    */
   tag?: {
     before?: FirstPaintKey;
     flip?: { from: FirstPaintKey; to: FirstPaintKey };
     mark?: FirstPaintKey;
-    className?: { tag?: string; mark?: string };
+    className?: { tag?: string; mark?: string; markText?: string };
   };
   /**
    * Tailwind classes the screen already uses (so they are in the app's CSS), to make the first paint

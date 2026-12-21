@@ -141,7 +141,7 @@ function tagHtml(entry, messages) {
     ? `<span class="fp-flip"><span class="fp-old" aria-hidden="true">${m(t.flip.from)}</span><span class="fp-new">${m(t.flip.to)}</span></span>`
     : "";
   const mark = t.mark
-    ? `<span class="fp-mark"><span class="fp-mark-bg${t.className?.mark ? ` ${escapeHtml(t.className.mark)}` : ""}" aria-hidden="true"></span>${m(t.mark)}</span>`
+    ? `<span class="fp-mark${t.className?.markText ? ` ${escapeHtml(t.className.markText)}` : ""}"><span class="fp-mark-bg${t.className?.mark ? ` ${escapeHtml(t.className.mark)}` : ""}" aria-hidden="true"></span>${m(t.mark)}</span>`
     : "";
   return `<p id="first-paint-tag"${attr("class", t.className?.tag)}>${m(t.before)}${flip}${mark}</p>`;
 }
