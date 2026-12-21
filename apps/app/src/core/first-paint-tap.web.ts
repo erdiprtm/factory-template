@@ -15,6 +15,14 @@ export function takeFirstPaintPick(path: string): { choice?: string } | null {
   return typeof tap.choice === "string" && /^[a-z0-9_-]{1,16}$/.test(tap.choice) ? { choice: tap.choice } : {};
 }
 
+/**
+ * Whether the static first paint of `path` was on screen before the app (D-171), so the screen can
+ * show the end state of an animation the first paint already played (its flip tag).
+ */
+export function firstPaintSeen(path: string): boolean {
+  return (window as { __firstPaintSeen?: string }).__firstPaintSeen === path;
+}
+
 /** True once, if the first paint of `path` had its button tapped; the screen then does what it does. */
 export function takeFirstPaintTap(path: string): boolean {
   return takeFirstPaintPick(path) !== null;

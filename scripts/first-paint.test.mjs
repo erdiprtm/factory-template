@@ -352,6 +352,7 @@ describe("first paint (D-156)", () => {
     );
     // The page's tags ride along; the link's own choice wins over a stale one in the URL.
     expect(self.cowok.attrs.href).toBe("/cek-level?k=cowok&utm_source=meta&utm_content=ad5");
+    expect(win.__firstPaintSeen).toBe("/cek-level"); // D-171
     // A swipe and a touch the browser took press nothing and say why, once each (D-169).
     on.get("touchstart")({ touches: [{ clientX: 0, clientY: 0 }], target: self.cewek, timeStamp: 1 });
     on.get("touchend")({ changedTouches: [{ clientX: 0, clientY: 100 }], timeStamp: 50 });

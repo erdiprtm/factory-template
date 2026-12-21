@@ -6,6 +6,11 @@ export function takeFirstPaintTap(_path: string): boolean {
   return false;
 }
 
+/** Native: no first paint was on screen (D-171). */
+export function firstPaintSeen(_path: string): boolean {
+  return false;
+}
+
 /** Native: never a tap (D-168). */
 export function takeFirstPaintPick(_path: string): { choice?: string } | null {
   return null;
