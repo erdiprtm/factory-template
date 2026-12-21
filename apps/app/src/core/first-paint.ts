@@ -13,6 +13,19 @@ export type FirstPaintKey = keyof FeatureMessages;
 export type FirstPaint = {
   /** The public route, e.g. "/cek-level". Not "/", which the Worker answers (D-068). */
   path: `/${string}`;
+  /**
+   * An A/B arm (D-173): list one entry per arm of `experiment` with the same path. Visitors outside
+   * the experiment (no touch, or `when` doesn't match their first touch) get the first variant's.
+   * The page picks the arm before it paints (scripts/first-paint-arm.js, the rule of `armFor` in
+   * @factory/core/experiments), so the control never flashes for another arm; the app reads the
+   * same arm with `firstPaintArm` (core/first-paint-tap) and must use the same rule.
+   */
+  arm?: string;
+  experiment?: {
+    name: string;
+    variants: Record<string, number>;
+    when?: { utm_medium?: string[]; utm_source?: string[] };
+  };
   /** The screen's heading (an <h1>): usually the same key the screen renders as its title. */
   title: FirstPaintKey;
   /** The line under it, if the screen has one. */
@@ -71,7 +84,13 @@ export type FirstPaint = {
      * With `image` (a file under apps/app/assets, like `image.asset`) the photo and a button under it
      * are one link: classes `choice` (the column), `photo` (the photo's frame), `button`, `text`.
      */
-    choices?: { value: string; label: FirstPaintKey; image?: { asset: string; position?: string } }[];
+    choices?: {
+      value: string;
+      label: FirstPaintKey;
+      image?: { asset: string; position?: string };
+      /** This choice's own `button` / `text` classes instead of the shared ones (D-173). */
+      className?: { button?: string; text?: string };
+    }[];
     param?: string;
     prompt?: FirstPaintKey;
     clickwrapText?: FirstPaintKey;

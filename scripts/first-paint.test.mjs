@@ -3,8 +3,11 @@ import { describe, expect, it } from "vitest";
 import { firstPaints } from "../apps/app/src/features/first-paint.ts";
 import { featureMessages } from "../apps/app/src/features/messages.ts";
 import { isAnonId, parseTouch, resolveTouch } from "../packages/core/src/attribution/touch.ts";
+import { anonIdIn, armFor } from "../packages/core/src/experiments/index.ts";
 import product from "../product.config.ts";
 import {
+  ARM_SCRIPT,
+  armScriptFile,
   buildFirstPaints,
   checkFirstPaints,
   facesFor,
@@ -535,5 +538,131 @@ describe("first paint (D-156)", () => {
       ...firstPaints.map((e) => firstPaintFile(e.path)),
       ...(firstPaints.some((e) => e.cta) ? [tapScriptFile()] : []),
     ]);
+  });
+});
+
+// D-173: one first paint per experiment arm, picked before anything paints.
+describe("first paint arms (D-173)", () => {
+  const rule = { name: "cek_intro", variants: { cur: 50, ya: 50 }, when: { utm_medium: ["paid"] } };
+  const msgs = { ...messages, "x.yes": "Ya", "x.no": "Biasa" };
+  const cur = {
+    ...entry,
+    arm: "cur",
+    experiment: rule,
+    cta: { label: "x.cta", className: { button: "b" }, beacon: { url: "/api/x", body: { event: "gas" } } },
+  };
+  const ya = {
+    ...entry,
+    title: "x.body",
+    arm: "ya",
+    experiment: rule,
+    tag: { mark: "x.yes", className: { tag: "t" } },
+    cta: {
+      param: "y",
+      choices: [
+        { value: "no", label: "x.no", className: { button: "outline", text: "dark" } },
+        { value: "yes", label: "x.yes" },
+      ],
+      className: { button: "lime", text: "t" },
+    },
+  };
+
+  it("gives a choice its own classes when it has them", () => {
+    const html = buildFirstPaints({ indexHtml, entries: [ya, cur], messages: msgs, product })["cek-level.html"];
+    expect(html).toContain('data-choice="no" href="/cek-level?y=no" class="outline"><span class="dark">Biasa</span>');
+    expect(html).toContain('data-choice="yes" href="/cek-level?y=yes" class="lime"><span class="t">Ya</span>');
+  });
+
+  it("puts the control in #root, the other arm in a template, and the arm script around them", () => {
+    const files = buildFirstPaints({ indexHtml, entries: [ya, cur], messages: msgs, product });
+    const html = files["cek-level.html"];
+    expect(files[armScriptFile()]).toBe(ARM_SCRIPT);
+    const pick = html.indexOf(`<script src="/${armScriptFile()}" data-step="pick" data-experiment="`);
+    const root = html.indexOf('<div id="root"><div id="first-paint" data-arm="cur"');
+    const tpl = html.indexOf('<template data-fp-arm="ya"><div id="first-paint" data-arm="ya"');
+    const swap = html.indexOf(`<script src="/${armScriptFile()}" data-step="swap"></script>`);
+    const tap = html.indexOf(`<script src="/${tapScriptFile()}" defer></script>`);
+    expect(pick).toBeGreaterThan(0);
+    expect([pick < root, root < tpl, tpl < swap, swap < tap]).toEqual([true, true, true, true]);
+    // The tap script once, outside the arms (a script in a template or a swapped-out root wouldn't run).
+    expect(html.split(tapScriptFile()).length).toBe(2);
+    expect(html).toContain('html[data-fp-arm="ya"] #first-paint[data-arm="cur"]{visibility:hidden}');
+    // Either arm's extra CSS (the flip tag here) is on the page.
+    expect(html).toContain("@keyframes fp-in");
+    expect(html).toContain('data-choice="yes" href="/cek-level?y=yes"');
+  });
+
+  it("refuses an arm group without the control, with two experiments, or an unknown arm", () => {
+    expect(() => checkFirstPaints([ya], msgs)).toThrow('the first variant ("cur") needs an entry');
+    expect(() => checkFirstPaints([cur, { ...ya, experiment: { ...rule, name: "other" } }], msgs)).toThrow(
+      "share one experiment",
+    );
+    expect(() => checkFirstPaints([cur, { ...ya, arm: "zz" }], msgs)).toThrow('arm "zz" is not one of');
+    expect(() => checkFirstPaints([cur, { ...ya, arm: undefined, experiment: undefined }], msgs)).toThrow(
+      "listed twice",
+    );
+  });
+
+  // Runs the arm script's "pick" step against a fake page; returns what it decided and stored.
+  function runPick({ href = "https://x.test/cek-level", stored = null } = {}) {
+    const store = new Map(stored ? [["factory.touch", JSON.stringify(stored)]] : []);
+    const attrs = {};
+    const win = {};
+    const url = new URL(href);
+    const ruleJson = JSON.stringify(rule);
+    new Function("document", "window", "localStorage", "location", "crypto", ARM_SCRIPT)(
+      {
+        currentScript: {
+          getAttribute: (k) => (k === "data-step" ? "pick" : k === "data-experiment" ? ruleJson : null),
+        },
+        documentElement: { setAttribute: (k, v) => (attrs[k] = v), getAttribute: (k) => attrs[k] ?? null },
+      },
+      win,
+      { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) },
+      { search: url.search, pathname: url.pathname },
+      crypto,
+    );
+    return { arm: win.__fpArm, shown: attrs["data-fp-arm"], touch: JSON.parse(store.get("factory.touch") ?? "null") };
+  }
+
+  it("picks the same arm as armFor, keeps it, and leaves visitors outside on the control", () => {
+    for (const v of ["cur", "ya"]) {
+      const anonId = anonIdIn(rule, v, "pick");
+      const stored = { anonId, firstSeenAt: 1, utm_medium: "paid" };
+      expect(runPick({ stored })).toMatchObject({ arm: v, shown: v });
+      expect(armFor(rule, stored)).toBe(v);
+      expect(runPick({ stored: { ...stored, utm_medium: "organic" } })).toMatchObject({ arm: null, shown: "cur" });
+    }
+    // A first visit from an ad: the touch is made here (as core does) and decides the arm.
+    const first = runPick({ href: "https://x.test/cek-level?utm_source=meta&utm_medium=paid&utm_content=ad5" });
+    expect(first.touch).toMatchObject({ utm_source: "meta", utm_medium: "paid", utm_content: "ad5" });
+    expect(first.arm).toBe(armFor(rule, first.touch));
+    // The site's handed-over anonId (aid) is the device's, so its arm follows it.
+    const aid = anonIdIn(rule, "ya", "aid");
+    expect(runPick({ href: `https://x.test/cek-level?aid=${aid}&utm_medium=paid` }).arm).toBe("ya");
+    // Sign-in's escape link (hx): no touch, the control.
+    expect(runPick({ href: "https://x.test/cek-level?hx=1" })).toMatchObject({ arm: null, shown: "cur" });
+  });
+
+  it("swaps the picked arm's template into #root", () => {
+    const kids = ["control"];
+    const root = {
+      get firstChild() {
+        return kids[0] ?? null;
+      },
+      removeChild: () => kids.shift(),
+      appendChild: (n) => kids.push(n),
+    };
+    new Function("document", "window", ARM_SCRIPT)(
+      {
+        currentScript: { getAttribute: (k) => (k === "data-step" ? "swap" : null) },
+        documentElement: { getAttribute: () => "ya" },
+        querySelector: (sel) => (sel === 'template[data-fp-arm="ya"]' ? { content: "ya-content" } : null),
+        getElementById: (id) => (id === "root" ? root : null),
+        importNode: (c) => `copy:${c}`,
+      },
+      {},
+    );
+    expect(kids).toEqual(["copy:ya-content"]);
   });
 });

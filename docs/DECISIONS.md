@@ -3145,3 +3145,14 @@ Myna Fit's `pnpm verify` failed twice for reasons that weren't bugs, on a laptop
 - **How.**
   - `product.seo: { title, description }` (optional, 10–70 and 50–170 characters): the app's <title>, meta description, og:title and og:description (gen-theme's index.html and the root layout's <Head>). Without it: name and tagline, as before. The manifest keeps the tagline.
   - First paint `tag: { before?, flip?: { from, to }, mark?, className?: { tag, mark } }`: a line under the body. The flip's two words share one grid cell, so the final width is reserved from the first paint; the old word turns away, the new one turns in, then a highlighter (`className.mark`, e.g. "bg-accent"; `className.markText` the word's colour) sweeps in behind `mark`. CSS transforms only, about 1 s, no reflow; reduced motion shows the end state. The old word is aria-hidden. The tap script marks the page as seen (`window.__firstPaintSeen`) and `firstPaintSeen(path)` (core/first-paint-tap) tells the screen, so it shows the tag's end state instead of playing it twice.
+
+## D-173: A static first paint per experiment arm (2026-12-21)
+- **Why.** lolostes tests a different first screen for its paid-ad visitors (P-085). The static first paint (D-156) is one file per path, so a visitor in the other arm would see the control first, and then the app's screen would jump to theirs. It also had no taps before the bundle.
+- **What.** A path may have one entry per arm: `arm` plus the same `experiment` { name, variants, when } on each. `when` limits the experiment to first touches with the listed `utm_medium` / `utm_source`. The page holds the control arm (the first variant, which everyone outside the experiment gets) in #root and the other arms in `<template>`s. `first-paint-arm.js` runs twice, parser-blocking:
+  - before #root, it reads or makes the touch exactly as the tap script does, computes the arm and sets `<html data-fp-arm>`; CSS then hides the control's paint when another arm is due;
+  - after the templates, it swaps that arm into #root.
+
+  The tap script comes once, after the swap, and adds `arm` to its beacons. The rule is `armFor` in `@factory/core/experiments` (FNV-1a, as D-094), and a test runs the script against it. The app reads the static page's pick with `firstPaintArm()` and applies `armFor` itself when there was none (native, in-app navigation).
+- **Why not product.config `experiments`.** That one tags every visitor's events, including those outside `when`. This first-paint experiment is the product's own, and the product's events carry its arm.
+- A `cta.choices[]` entry may carry its own `className` { button, text }, so a static yes/no pair can look like the app's outline "no" beside a filled "yes".
+- D-172 is unused (template #200 was closed).

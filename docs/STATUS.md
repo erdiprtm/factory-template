@@ -4,6 +4,9 @@ Progress log, newest entry on top.
 
 ---
 
+## 2026-12-21: A static first paint per A/B arm, picked before it paints (D-173)
+- `arm` + `experiment` on first-paint entries; `scripts/first-paint-arm.js`; `armFor` in `@factory/core/experiments`; `firstPaintArm()` in core/first-paint-tap; the arm on the static page's beacons.
+
 ## 2026-12-21: gen-theme test holds in a product that sets `seo` (D-171 fix)
 - The name and tagline fallback cases pass `seo: undefined`, so a product's own search title doesn't fail them.
 
