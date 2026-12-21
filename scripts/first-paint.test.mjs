@@ -533,11 +533,15 @@ describe("first paint (D-156)", () => {
       messages: featureMessages[product.locale.default],
       product,
     });
-    // Plus the button's script when an entry has a button (D-165).
-    expect(Object.keys(built)).toEqual([
-      ...firstPaints.map((e) => firstPaintFile(e.path)),
-      ...(firstPaints.some((e) => e.cta) ? [tapScriptFile()] : []),
-    ]);
+    // One page per path (its arms share it, D-173), plus the button's script when an entry has a
+    // button (D-165) and the arm script when a path has arms.
+    expect(new Set(Object.keys(built))).toEqual(
+      new Set([
+        ...firstPaints.map((e) => firstPaintFile(e.path)),
+        ...(firstPaints.some((e) => e.cta) ? [tapScriptFile()] : []),
+        ...(firstPaints.some((e) => e.arm) ? [armScriptFile()] : []),
+      ]),
+    );
   });
 });
 
