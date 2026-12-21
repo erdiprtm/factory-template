@@ -61,7 +61,8 @@ export type FirstPaint = {
    * with no script at all; the script adds this page's query (ad tags) to it and keeps a tap on the
    * page for the app (`takeFirstPaintPick(path).choice`, core/first-paint-tap), and follows the link
    * if the app hasn't taken over 10 s later. The beacon's detail gets "-<value>" (or is the value).
-   * `prompt` is a line above (class `prompt`); `clickwrapText` a product message with {terms} and
+   * `prompt` is a line above (class `prompt`), `promptNote` a small line under it (class `promptNote`,
+   * D-172); `clickwrapText` a product message with {terms} and
    * {privacy} for the consent line instead of core's.
    */
   cta?: {
@@ -74,6 +75,7 @@ export type FirstPaint = {
     choices?: { value: string; label: FirstPaintKey; image?: { asset: string; position?: string } }[];
     param?: string;
     prompt?: FirstPaintKey;
+    promptNote?: FirstPaintKey;
     clickwrapText?: FirstPaintKey;
     clickwrap?: boolean;
     busyNote?: FirstPaintKey;
@@ -92,6 +94,7 @@ export type FirstPaint = {
       text?: string;
       note?: string;
       prompt?: string;
+      promptNote?: string;
       choices?: string;
       choice?: string;
       photo?: string;

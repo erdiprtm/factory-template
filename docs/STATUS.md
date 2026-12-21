@@ -4,6 +4,9 @@ Progress log, newest entry on top.
 
 ---
 
+## 2026-12-21: A first paint's choices can have a small line under the prompt (D-172)
+- `cta.promptNote` (class `promptNote`).
+
 ## 2026-12-21: gen-theme test holds in a product that sets `seo` (D-171 fix)
 - The name and tagline fallback cases pass `seo: undefined`, so a product's own search title doesn't fail them.
 

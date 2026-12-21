@@ -3145,3 +3145,7 @@ Myna Fit's `pnpm verify` failed twice for reasons that weren't bugs, on a laptop
 - **How.**
   - `product.seo: { title, description }` (optional, 10–70 and 50–170 characters): the app's <title>, meta description, og:title and og:description (gen-theme's index.html and the root layout's <Head>). Without it: name and tagline, as before. The manifest keeps the tagline.
   - First paint `tag: { before?, flip?: { from, to }, mark?, className?: { tag, mark } }`: a line under the body. The flip's two words share one grid cell, so the final width is reserved from the first paint; the old word turns away, the new one turns in, then a highlighter (`className.mark`, e.g. "bg-accent"; `className.markText` the word's colour) sweeps in behind `mark`. CSS transforms only, about 1 s, no reflow; reduced motion shows the end state. The old word is aria-hidden. The tap script marks the page as seen (`window.__firstPaintSeen`) and `firstPaintSeen(path)` (core/first-paint-tap) tells the screen, so it shows the tag's end state instead of playing it twice.
+
+## D-172: A small line under a first paint's prompt (2026-12-21)
+- **Why.** lolostes (P-084) puts a muted "1 menit · dapat kartu PNS-mu" under page 1's question. The static page had no slot for it, so the app's first screen and the static page would differ.
+- **What.** `cta.promptNote` (a message key) renders `<p class="{className.promptNote}">` right after the prompt, before the choices or the button. `checkFirstPaints` checks the key exists.

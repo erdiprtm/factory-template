@@ -74,7 +74,7 @@ export function checkFirstPaints(entries, messages) {
       e.tag?.mark,
     ].filter((k) => k !== undefined))
       if (typeof messages[key] !== "string") problems.push(`${e.path}: no message "${key}" in features/messages.ts`);
-    for (const k of [e.cta?.prompt, e.cta?.clickwrapText, ...(e.cta?.choices ?? []).map((c) => c.label)])
+    for (const k of [e.cta?.prompt, e.cta?.promptNote, e.cta?.clickwrapText, ...(e.cta?.choices ?? []).map((c) => c.label)])
       if (k !== undefined && typeof messages[k] !== "string")
         problems.push(`${e.path}: no message "${k}" in features/messages.ts`);
     if (e.cta?.choices?.some((c) => c.image && !/^[a-z0-9_/-]+\.(webp|png|jpe?g|avif)$/i.test(c.image.asset ?? "")))
@@ -226,7 +226,10 @@ function ctaHtml(entry, messages, product, { core = {}, legal = {}, assetUrl = (
     `${attr("data-beacon", cta.beacon?.url)}${attr("data-beacon-body", cta.beacon ? JSON.stringify(cta.beacon.body ?? {}) : "")}` +
     `${attr("data-touch-body", cta.beacon?.touch ? JSON.stringify(cta.beacon.touch.body ?? {}) : "")}` +
     `${attr("data-touch-prefix", cta.beacon?.touch?.detailPrefix)}`;
-  const prompt = cta.prompt ? `<p${attr("class", c.prompt)}>${escapeHtml(messages[cta.prompt])}</p>` : "";
+  // D-172: an optional small line under the prompt.
+  const prompt =
+    (cta.prompt ? `<p${attr("class", c.prompt)}>${escapeHtml(messages[cta.prompt])}</p>` : "") +
+    (cta.promptNote ? `<p${attr("class", c.promptNote)}>${escapeHtml(messages[cta.promptNote])}</p>` : "");
   if (cta.choices)
     return (
       `<div${attr("class", c.footer)}>${prompt}<div id="first-paint-cta" role="group"${attr("class", c.choices)}${data}>` +
