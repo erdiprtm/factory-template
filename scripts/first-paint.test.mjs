@@ -119,6 +119,28 @@ describe("first paint (D-156)", () => {
     expect(html).toContain(
       `<p id="first-paint-note" class="text-center">Dengan lanjut, kamu setuju <a href="https://x.test/syarat/" target="_blank" rel="noopener">Syarat</a> &amp; <a href="https://x.test/privasi/" target="_blank" rel="noopener">Privasi</a> ${product.name}.</p>`,
     );
+    // D-171: a tag line under the body: a flip (old word hidden from readers) and a highlighter.
+    const tagged = firstPaintHtml(
+      indexHtml,
+      {
+        ...entry,
+        tag: {
+          before: "x.title",
+          flip: { from: "x.body", to: "x.cta" },
+          mark: "x.title",
+          className: { tag: "text-lg", mark: "bg-accent", markText: "text-foreground" },
+        },
+      },
+      messages,
+      product,
+      [],
+    );
+    expect(tagged).toContain(
+      '<p id="first-paint-tag" class="text-lg">Cek &lt;Peluang&gt; &amp; &quot;Lolos&quot;<span class="fp-flip"><span class="fp-old" aria-hidden="true">8 soal, 5 menit.</span><span class="fp-new">Mulai →</span></span><span class="fp-mark text-foreground"><span class="fp-mark-bg bg-accent" aria-hidden="true"></span>',
+    );
+    expect(tagged).toContain("@keyframes fp-in");
+    expect(tagged).toContain("@media (prefers-reduced-motion:reduce){#first-paint-tag .fp-old");
+    expect(() => checkFirstPaints([{ ...entry, tag: { mark: "x.nope" } }], messages)).toThrow('no message "x.nope"');
     // Choices (D-168): one real link per choice, the prompt above, the product's own consent words.
     const picks = firstPaintHtml(
       indexHtml,
@@ -330,6 +352,7 @@ describe("first paint (D-156)", () => {
     );
     // The page's tags ride along; the link's own choice wins over a stale one in the URL.
     expect(self.cowok.attrs.href).toBe("/cek-level?k=cowok&utm_source=meta&utm_content=ad5");
+    expect(win.__firstPaintSeen).toBe("/cek-level"); // D-171
     // A swipe and a touch the browser took press nothing and say why, once each (D-169).
     on.get("touchstart")({ touches: [{ clientX: 0, clientY: 0 }], target: self.cewek, timeStamp: 1 });
     on.get("touchend")({ changedTouches: [{ clientX: 0, clientY: 100 }], timeStamp: 50 });

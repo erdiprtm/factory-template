@@ -12,6 +12,8 @@
 (() => {
   const b = document.getElementById("first-paint-cta");
   if (!b) return;
+  // D-171: this page's first paint was on screen (its one-time animations have played).
+  window.__firstPaintSeen = b.getAttribute("data-tap");
   const ID = /^[A-Za-z0-9_-]{16,64}$/;
   const MAX = { utm_source: 100, utm_medium: 100, utm_campaign: 200, utm_content: 200, fbclid: 500 };
 

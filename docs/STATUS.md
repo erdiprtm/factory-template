@@ -4,6 +4,9 @@ Progress log, newest entry on top.
 
 ---
 
+## 2026-12-21: App search title and description; first paint flip tag (D-171)
+- `product.seo` sets the app's <title> and description; first paint `tag` draws a split-flap + highlighter line under the body.
+
 ## 2026-12-20: The static page measures a touch on the screen (D-170)
 - In-app browsers can shift the page under a still finger; a press is ≤20 px in 2 s or ≤40 px in 1 s on the screen.
 
