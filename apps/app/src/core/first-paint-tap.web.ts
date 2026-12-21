@@ -23,6 +23,16 @@ export function firstPaintSeen(path: string): boolean {
   return (window as { __firstPaintSeen?: string }).__firstPaintSeen === path;
 }
 
+/**
+ * The experiment arm the static first paint picked (D-173): the arm, null when this device isn't in
+ * the experiment, or undefined when no first paint with arms ran (the app then applies the same rule
+ * itself, armFor in @factory/core/experiments).
+ */
+export function firstPaintArm(): string | null | undefined {
+  const a = (window as { __fpArm?: unknown }).__fpArm;
+  return typeof a === "string" && /^[a-z][a-z0-9_]{0,19}$/.test(a) ? a : a === null ? null : undefined;
+}
+
 /** True once, if the first paint of `path` had its button tapped; the screen then does what it does. */
 export function takeFirstPaintTap(path: string): boolean {
   return takeFirstPaintPick(path) !== null;

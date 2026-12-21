@@ -64,6 +64,8 @@
     body.utm_source = t.utm_source;
     body.utm_campaign = t.utm_campaign;
     body.utm_content = t.utm_content;
+    // D-173: the experiment arm first-paint-arm.js picked, when this device is in one.
+    if (window.__fpArm) body.arm = window.__fpArm;
     const data = JSON.stringify(body);
     if (navigator.sendBeacon?.(url, new Blob([data], { type: "text/plain" }))) return;
     fetch(url, { method: "POST", body: data, keepalive: true, headers: { "content-type": "text/plain" } }).catch(

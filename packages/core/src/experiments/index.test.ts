@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { isAnonId, newAnonId } from "../attribution/touch";
-import { activeExperiment, anonIdIn, bucketOf, experimentTag, variantFor } from "./index";
+import { activeExperiment, anonIdIn, armFor, bucketOf, experimentTag, variantFor } from "./index";
 
 // D-094: a device's arm is a pure function of its anonId, so the site, the app and the API agree.
 const quizLength = { name: "quiz_length", variants: { short: 50, long: 50 } };
@@ -55,5 +55,23 @@ describe("anonIdIn (E2E: choose the arm by choosing the device)", () => {
       expect(anonIdIn(quizLength, v, "seed")).toBe(id);
     }
     expect(() => anonIdIn(quizLength, "medium")).toThrow(/unknown variant/);
+  });
+});
+
+describe("armFor (D-173: only some visitors are in the experiment)", () => {
+  const rule = { name: "cek_intro", variants: { cur: 50, ya: 50 }, when: { utm_medium: ["paid"] } };
+  it("is the anonId's arm when the first touch matches `when`, null otherwise", () => {
+    const id = anonIdIn(rule, "ya", "arm");
+    expect(armFor(rule, { anonId: id, utm_medium: "paid" })).toBe("ya");
+    expect(armFor(rule, { anonId: id, utm_medium: "bio" })).toBeNull();
+    expect(armFor(rule, { anonId: id })).toBeNull();
+    expect(armFor(rule, null)).toBeNull();
+    expect(armFor({ name: rule.name, variants: rule.variants }, { anonId: id })).toBe("ya");
+  });
+  it("checks every listed field", () => {
+    const both = { ...rule, when: { utm_medium: ["paid"], utm_source: ["meta", "fb"] } };
+    const id = anonIdIn(rule, "cur", "arm");
+    expect(armFor(both, { anonId: id, utm_medium: "paid", utm_source: "fb" })).toBe("cur");
+    expect(armFor(both, { anonId: id, utm_medium: "paid", utm_source: "tiktok" })).toBeNull();
   });
 });

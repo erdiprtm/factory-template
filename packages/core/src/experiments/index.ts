@@ -62,3 +62,21 @@ export function anonIdIn(experiment: Experiment, variant: string, seed = "e2e"):
   }
   throw new Error(`no anonId found for ${experiment.name}=${variant}`);
 }
+
+/**
+ * An experiment that only some visitors are in (D-173), e.g. paid-ad traffic: `when` lists the
+ * first-touch tags that qualify (any listed value of each given field). A static first paint per
+ * arm (core/first-paint.ts `arm`) uses the same rule, in scripts/first-paint-arm.js.
+ */
+export type ArmRule = Experiment & { when?: { utm_medium?: string[]; utm_source?: string[] } };
+type ArmTouch = { anonId: string; utm_medium?: string; utm_source?: string };
+
+/** The device's arm, or null when it isn't in the experiment (no touch, or `when` doesn't match). */
+export function armFor(rule: ArmRule, touch: ArmTouch | null | undefined): string | null {
+  if (!touch?.anonId) return null;
+  for (const field of ["utm_medium", "utm_source"] as const) {
+    const allowed = rule.when?.[field];
+    if (allowed && !allowed.includes(touch[field] ?? "")) return null;
+  }
+  return variantFor(rule, touch.anonId);
+}

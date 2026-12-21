@@ -15,3 +15,8 @@ export function firstPaintSeen(_path: string): boolean {
 export function takeFirstPaintPick(_path: string): { choice?: string } | null {
   return null;
 }
+
+/** Native: no first paint picked an arm (D-173); the app applies the rule itself. */
+export function firstPaintArm(): string | null | undefined {
+  return undefined;
+}

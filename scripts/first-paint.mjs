@@ -28,6 +28,12 @@ export const TAP_SCRIPT = readFileSync(new URL("./first-paint-tap.js", import.me
 export const tapScriptFile = () =>
   `first-paint-tap.${createHash("sha256").update(TAP_SCRIPT).digest("hex").slice(0, 12)}.js`;
 
+/** The arm picker (D-173): scripts/first-paint-arm.js, copied as a file like the tap script. */
+export const ARM_SCRIPT = readFileSync(new URL("./first-paint-arm.js", import.meta.url), "utf8");
+export const armScriptFile = () =>
+  `first-paint-arm.${createHash("sha256").update(ARM_SCRIPT).digest("hex").slice(0, 12)}.js`;
+const tapTag = () => `<script src="/${tapScriptFile()}" defer></script>`;
+
 /** The served file for a route: "/cek-level" → "cek-level.html". */
 export const firstPaintFile = (path) => `${path.slice(1)}.html`;
 
@@ -62,8 +68,17 @@ export function checkFirstPaints(entries, messages) {
   for (const e of entries) {
     if (!PATH.test(e.path ?? ""))
       problems.push(`${e.path}: a path is lowercase segments like "/cek-level" (not "/", which the Worker answers)`);
-    if (seen.has(e.path)) problems.push(`${e.path}: listed twice`);
+    // D-173: one entry per experiment arm may share a path; arm groups are checked below.
+    if (seen.has(e.path) && !e.arm) problems.push(`${e.path}: listed twice`);
     seen.add(e.path);
+    if (e.arm !== undefined || e.experiment !== undefined) {
+      const x = e.experiment;
+      if (!x || !/^[a-z][a-z0-9_]{1,30}$/.test(x.name ?? "") || typeof x.variants !== "object")
+        problems.push(`${e.path}: an arm entry needs experiment { name, variants }`);
+      else if (!(e.arm in x.variants)) problems.push(`${e.path}: arm "${e.arm}" is not one of experiment.variants`);
+      else if (Object.values(x.variants).reduce((a, b) => a + b, 0) !== 100)
+        problems.push(`${e.path}: experiment.variants weights sum to 100`);
+    }
     for (const key of [
       e.title,
       e.body,
@@ -92,7 +107,29 @@ export function checkFirstPaints(entries, messages) {
     if (e.image && !/^[a-z0-9_/-]+\.(webp|png|jpe?g|avif)$/i.test(e.image.asset ?? ""))
       problems.push(`${e.path}: image.asset is a file under apps/app/assets, like "lanyard/hero.webp"`);
   }
+  for (const group of Object.values(groupByPath(entries))) {
+    if (group.length < 2 && !group[0].arm) continue;
+    const path = group[0].path;
+    const x = JSON.stringify(group[0].experiment ?? null);
+    if (group.some((e) => !e.arm)) problems.push(`${path}: every entry of a path with arms has an arm`);
+    if (group.some((e) => JSON.stringify(e.experiment ?? null) !== x))
+      problems.push(`${path}: its arm entries share one experiment`);
+    if (new Set(group.map((e) => e.arm)).size !== group.length) problems.push(`${path}: an arm is listed twice`);
+    const control = Object.keys(group[0].experiment?.variants ?? {})[0];
+    if (control && !group.some((e) => e.arm === control))
+      problems.push(`${path}: the first variant ("${control}") needs an entry: visitors outside the experiment see it`);
+  }
   if (problems.length) throw new Error(`features/first-paint.ts:\n- ${problems.join("\n- ")}`);
+}
+
+/** { path: entries }, in list order. */
+function groupByPath(entries) {
+  const out = {};
+  for (const e of entries) {
+    out[e.path] = out[e.path] ?? [];
+    out[e.path].push(e);
+  }
+  return out;
 }
 
 /**
@@ -122,7 +159,7 @@ export function renderFirstPaint(entry, messages, product, faces = [], extras = 
   const body =
     (entry.body ? `<p${cls("body")}>${escapeHtml(messages[entry.body])}</p>` : "") + tagHtml(entry, messages);
   const root =
-    `<div id="root"><div id="first-paint"${cls("page")} aria-busy="true"><div${cls("screen")}><div${cls("block")}>` +
+    `<div id="root"><div id="first-paint"${attr("data-arm", entry.arm)}${cls("page")} aria-busy="true"><div${cls("screen")}><div${cls("block")}>` +
     `<h1${cls("title")}>${escapeHtml(messages[entry.title])}</h1>${body}</div>${imageHtml(entry, extras)}</div>` +
     `${ctaHtml(entry, messages, product, extras)}</div></div>`;
   const extra = (entry.cta || entry.image ? EXTRA_CSS : "") + (entry.tag ? TAG_CSS : "");
@@ -281,6 +318,51 @@ export function firstPaintHtml(indexHtml, entry, messages, product, faces = [], 
   return indexHtml.replace(ROOT_SPLASH, () => `${style}\n    ${root}`);
 }
 
+/**
+ * index.html with one first paint per experiment arm (D-173). The control arm (the experiment's
+ * first variant, which visitors outside the experiment get) is in #root, so the page works with no
+ * script; the others wait in <template>s. first-paint-arm.js runs before #root (it picks the arm and
+ * hides the control's paint when another is due) and after the templates (it swaps that arm in), so
+ * the control never shows to a visitor in another arm. The tap script comes once, after the swap.
+ */
+export function firstPaintArmsHtml(indexHtml, group, messages, product, faces = [], extras = {}) {
+  const found = indexHtml.match(ROOT_SPLASH) ?? [];
+  if (found.length !== 1) throw new Error("index.html has no single D-146 splash in #root (run: pnpm theme)");
+  const rule = group[0].experiment;
+  const arms = Object.keys(rule.variants);
+  const control = arms[0];
+  const ordered = [...group].sort((a, b) => (a.arm === control ? -1 : b.arm === control ? 1 : 0));
+  const renders = ordered.map((e) => ({ arm: e.arm, ...renderFirstPaint(e, messages, product, faces, extras) }));
+  let style = renders[0].style;
+  for (const css of [EXTRA_CSS, TAG_CSS])
+    if (!style.includes(css) && renders.some((r) => r.style.includes(css)))
+      style = style.replace("</style>", `${css}</style>`);
+  const hide = arms
+    .slice(1)
+    .map((a) => `html[data-fp-arm="${a}"] #first-paint[data-arm="${control}"]{visibility:hidden}`)
+    .join("");
+  style = style.replace("</style>", `${hide}</style>`);
+  const strip = (root) => root.replace(tapTag(), "");
+  const inner = (root) =>
+    strip(root)
+      .replace(/^<div id="root">/, "")
+      .replace(/<\/div>$/, "");
+  const ruleJson = JSON.stringify({
+    name: rule.name,
+    variants: rule.variants,
+    ...(rule.when ? { when: rule.when } : {}),
+  });
+  const templates = renders
+    .slice(1)
+    .map((r) => `<template data-fp-arm="${r.arm}">${inner(r.root)}</template>`)
+    .join("");
+  const markup =
+    `<script src="/${armScriptFile()}" data-step="pick"${attr("data-experiment", ruleJson)}></script>` +
+    `${strip(renders[0].root)}${templates}<script src="/${armScriptFile()}" data-step="swap"></script>` +
+    (group.some((e) => e.cta) ? tapTag() : "");
+  return indexHtml.replace(ROOT_SPLASH, () => `${style}\n    ${markup}`);
+}
+
 /** Every route's file: { "cek-level.html": html }. Refuses a path that is a file already. */
 export function buildFirstPaints({
   indexHtml,
@@ -293,10 +375,18 @@ export function buildFirstPaints({
 }) {
   checkFirstPaints(entries, messages);
   const out = {};
-  for (const e of entries) {
+  for (const group of Object.values(groupByPath(entries))) {
+    const e = group[0];
     const file = firstPaintFile(e.path);
     if (exists(file)) throw new Error(`features/first-paint.ts: ${e.path} would replace dist/${file}`);
-    out[file] = firstPaintHtml(indexHtml, e, messages, product, faces(e), extras);
+    if (!e.arm) {
+      out[file] = firstPaintHtml(indexHtml, e, messages, product, faces(e), extras);
+      continue;
+    }
+    // Every arm's faces, once.
+    const all = new Map(group.flatMap((g) => faces(g)).map((f) => [f.key, f]));
+    out[file] = firstPaintArmsHtml(indexHtml, group, messages, product, [...all.values()], extras);
+    out[armScriptFile()] = ARM_SCRIPT;
   }
   // The button's script, once for every route that has one (D-165).
   if (entries.some((e) => e.cta)) out[tapScriptFile()] = TAP_SCRIPT;

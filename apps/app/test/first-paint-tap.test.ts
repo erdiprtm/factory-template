@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { firstPaintSeen, takeFirstPaintPick, takeFirstPaintTap } from "../src/core/first-paint-tap";
+import { firstPaintArm, firstPaintSeen, takeFirstPaintPick, takeFirstPaintTap } from "../src/core/first-paint-tap";
 
 // D-165: the static first paint's button leaves its tap on window (scripts/first-paint.mjs); the
 // screen of that path takes it once.
@@ -28,5 +28,17 @@ describe("first paint tap (D-165)", () => {
     w.__firstPaintSeen = "/cek-level";
     expect(firstPaintSeen("/scan")).toBe(false);
     expect(firstPaintSeen("/cek-level")).toBe(true);
+  });
+
+  it("reads the arm the first paint picked (D-173)", () => {
+    const w = window as { __fpArm?: unknown };
+    w.__fpArm = undefined;
+    expect(firstPaintArm()).toBeUndefined();
+    w.__fpArm = null;
+    expect(firstPaintArm()).toBeNull();
+    w.__fpArm = "ya";
+    expect(firstPaintArm()).toBe("ya");
+    w.__fpArm = "<x>";
+    expect(firstPaintArm()).toBeUndefined();
   });
 });
