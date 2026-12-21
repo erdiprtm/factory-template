@@ -20,6 +20,17 @@ export const isMetaEvent = (event: string): event is MetaMappedEvent => Object.h
 /** The shared Pixel eventID / CAPI event_id for a payment, so Meta counts it once (D-034). */
 export const paymentEventId = (paymentId: string) => paymentId;
 
+/** The events the browser may also send through the server's CAPI endpoint, deduped by event id (D-159, D-174). */
+export const BROWSER_CAPI_EVENTS = ["quiz_complete", "checkout_start"] as const;
+export type BrowserCapiEvent = (typeof BROWSER_CAPI_EVENTS)[number];
+
+// ---- Test visits (D-174) ------------------------------------------------------------------
+
+/** First-touch utm_content of a test visit: "qa-…". Such a visit never reaches Meta. */
+export const QA_CONTENT_PREFIX = "qa-";
+export const isQaContent = (utmContent: string | null | undefined): boolean =>
+  typeof utmContent === "string" && utmContent.trim().toLowerCase().startsWith(QA_CONTENT_PREFIX);
+
 // ---- Marketing consent on this device -------------------------------------------------------
 
 export type MarketingChoice = "granted" | "denied";

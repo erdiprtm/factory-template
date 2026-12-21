@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { defineProduct, type ProductConfigInput } from "@factory/config";
 import { describe, expect, it } from "vitest";
 import product from "../../../product.config";
@@ -41,5 +42,20 @@ describe("site consent ask (D-107, D-132)", () => {
         marketing: { metaPixelId: null, consent: { siteAskPaths: ["ebook"] } },
       } as ProductConfigInput),
     ).toThrow(/site path/);
+  });
+});
+
+describe("site Pixel on a test visit (D-174)", () => {
+  it("every loadPixel in the layout waits for pixelOn, which is off for utm_content qa-…", () => {
+    const src = readFileSync(new URL("../src/layouts/Base.astro", import.meta.url), "utf8");
+    expect(src).toMatch(/const pixelOn = Boolean\(metaPixel\) && !isQaContent\(touch\.utm_content\);/);
+    const loads = src.split("\n").filter((l) => l.includes("loadPixel(metaPixel)"));
+    expect(loads.length).toBeGreaterThan(0);
+    // Each call sits right under a condition that includes pixelOn.
+    const lines = src.split("\n");
+    for (const [i, l] of lines.entries()) {
+      if (!l.includes("loadPixel(metaPixel)")) continue;
+      expect(`${lines[i - 1]}\n${l}`).toMatch(/pixelOn/);
+    }
   });
 });

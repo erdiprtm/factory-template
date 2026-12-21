@@ -23,7 +23,7 @@ export const normalizeEmail = (email: string) => email.trim().toLowerCase();
 export const fbcFromClick = (fbclid: string, seenAtMs: number) => `fb.1.${seenAtMs}.${fbclid}`;
 
 export type CapiInput = {
-  event: "purchase" | "renewal" | "signup_completed" | "quiz_complete";
+  event: "purchase" | "renewal" | "signup_completed" | "quiz_complete" | "checkout_start";
   eventId: string;
   eventTime: Date;
   eventSourceUrl: string;
@@ -32,6 +32,8 @@ export type CapiInput = {
   userId: string;
   /** Integer IDR; left out for events without a value (CompleteRegistration). */
   valueIdr?: number;
+  /** The payment id of a Purchase/Renewal, as Meta's custom_data.order_id (D-174). */
+  orderId?: string;
   fbp?: string | null;
   fbc?: string | null;
   clientIp?: string | null;
@@ -56,7 +58,15 @@ export async function capiEvent(input: CapiInput) {
     event_source_url: input.eventSourceUrl,
     user_data: userData,
     // Integer IDR; Meta reads value in the currency's major unit.
-    ...(input.valueIdr === undefined ? {} : { custom_data: { value: input.valueIdr, currency: "IDR" } }),
+    ...(input.valueIdr === undefined
+      ? {}
+      : {
+          custom_data: {
+            value: input.valueIdr,
+            currency: "IDR",
+            ...(input.orderId ? { order_id: input.orderId } : {}),
+          },
+        }),
   };
 }
 

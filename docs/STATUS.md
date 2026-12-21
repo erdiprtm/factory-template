@@ -4,6 +4,9 @@ Progress log, newest entry on top.
 
 ---
 
+## 2026-12-22: Meta InitiateCheckout through CAPI; test visits never reach Meta (D-174)
+- `metaCheckout(eventId, planId)` (Pixel + CAPI, one event id, server's plan price); `/api/meta/lead` takes `event: "checkout_start"`; `metaLead` returns whether it went; purchases send `order_id`; first-touch `utm_content` "qa-…" loads no Pixel (site and app) and sends no CAPI event (`isQaContent`).
+
 ## 2026-12-21: A static first paint per A/B arm, picked before it paints (D-173)
 - `arm` + `experiment` on first-paint entries; `scripts/first-paint-arm.js`; `armFor` in `@factory/core/experiments`; `firstPaintArm()` in core/first-paint-tap; the arm on the static page's beacons.
 
