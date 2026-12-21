@@ -153,12 +153,14 @@ const TAG_CSS =
   "#first-paint-tag .fp-flip>span{grid-area:1/1;backface-visibility:hidden;transform-origin:50% 55%}" +
   "#first-paint-tag .fp-old{animation:fp-out .35s ease-in .1s both}" +
   "#first-paint-tag .fp-new{animation:fp-in .35s ease-out .45s both}" +
-  "#first-paint-tag .fp-mark{position:relative;display:inline-block;z-index:0;padding:0 .15em}" +
+  "#first-paint-tag .fp-mark{position:relative;display:inline-block;z-index:0;padding:0 .15em;animation:fp-ink .3s ease-out .75s both}" +
   "#first-paint-tag .fp-mark-bg{position:absolute;inset:.1em 0;z-index:-1;border-radius:.2em;transform-origin:0 50%;animation:fp-sweep .3s ease-out .75s both}" +
   "@keyframes fp-out{from{transform:rotateX(0)}to{transform:rotateX(90deg);visibility:hidden}}" +
   "@keyframes fp-in{from{transform:rotateX(-90deg)}to{transform:rotateX(0)}}" +
   "@keyframes fp-sweep{from{transform:scaleX(0)}to{transform:scaleX(1)}}" +
-  "@media (prefers-reduced-motion:reduce){#first-paint-tag .fp-old{animation:none;visibility:hidden}#first-paint-tag .fp-new,#first-paint-tag .fp-mark-bg{animation:none}}";
+  // The marked word keeps the line's colour until the highlighter is behind it (markText after).
+  "@keyframes fp-ink{from{color:inherit}}" +
+  "@media (prefers-reduced-motion:reduce){#first-paint-tag .fp-old{animation:none;visibility:hidden}#first-paint-tag .fp-new,#first-paint-tag .fp-mark-bg,#first-paint-tag .fp-mark{animation:none}}";
 
 const EXTRA_CSS =
   "#first-paint button{display:flex;flex-direction:column;border:0;margin:0;font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}" +
