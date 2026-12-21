@@ -84,7 +84,13 @@ export type FirstPaint = {
      * With `image` (a file under apps/app/assets, like `image.asset`) the photo and a button under it
      * are one link: classes `choice` (the column), `photo` (the photo's frame), `button`, `text`.
      */
-    choices?: { value: string; label: FirstPaintKey; image?: { asset: string; position?: string } }[];
+    choices?: {
+      value: string;
+      label: FirstPaintKey;
+      image?: { asset: string; position?: string };
+      /** This choice's own `button` / `text` classes instead of the shared ones (D-173). */
+      className?: { button?: string; text?: string };
+    }[];
     param?: string;
     prompt?: FirstPaintKey;
     clickwrapText?: FirstPaintKey;

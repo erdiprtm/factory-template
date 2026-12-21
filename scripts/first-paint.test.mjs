@@ -560,11 +560,18 @@ describe("first paint arms (D-173)", () => {
     cta: {
       param: "y",
       choices: [
-        { value: "no", label: "x.no" },
+        { value: "no", label: "x.no", className: { button: "outline", text: "dark" } },
         { value: "yes", label: "x.yes" },
       ],
+      className: { button: "lime", text: "t" },
     },
   };
+
+  it("gives a choice its own classes when it has them", () => {
+    const html = buildFirstPaints({ indexHtml, entries: [ya, cur], messages: msgs, product })["cek-level.html"];
+    expect(html).toContain('data-choice="no" href="/cek-level?y=no" class="outline"><span class="dark">Biasa</span>');
+    expect(html).toContain('data-choice="yes" href="/cek-level?y=yes" class="lime"><span class="t">Ya</span>');
+  });
 
   it("puts the control in #root, the other arm in a template, and the arm script around them", () => {
     const files = buildFirstPaints({ indexHtml, entries: [ya, cur], messages: msgs, product });

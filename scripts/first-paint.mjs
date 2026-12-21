@@ -270,8 +270,10 @@ function ctaHtml(entry, messages, product, { core = {}, legal = {}, assetUrl = (
       cta.choices
         .map((ch) => {
           const open = `<a id="first-paint-choice-${ch.value}" data-choice="${ch.value}" href="${escapeHtml(`${entry.path}?${cta.param}=${ch.value}`)}"`;
-          const text = `<span${attr("class", c.text)}>${escapeHtml(messages[ch.label])}</span>`;
-          if (!ch.image) return `${open}${attr("class", c.button)}>${text}</a>`;
+          // D-173: a choice may look different (an outline "no" beside a filled "yes").
+          const text = `<span${attr("class", ch.className?.text ?? c.text)}>${escapeHtml(messages[ch.label])}</span>`;
+          const button = ch.className?.button ?? c.button;
+          if (!ch.image) return `${open}${attr("class", button)}>${text}</a>`;
           // With a photo: the photo and the button under it are one link (the whole column picks).
           const pos = ch.image.position ? `;object-position:${ch.image.position}` : "";
           // D-169: an optional mark on the photo (a ring, a chip) so it reads as something to pick.
@@ -279,7 +281,7 @@ function ctaHtml(entry, messages, product, { core = {}, legal = {}, assetUrl = (
           return (
             `${open}${attr("class", c.choice)}><span${attr("class", c.photo)} style="position:relative;overflow:hidden">` +
             `<img src="${escapeHtml(assetUrl(ch.image.asset))}" alt="" decoding="async" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover${pos}">${mark}</span>` +
-            `<span${attr("class", c.button)}>${text}</span></a>`
+            `<span${attr("class", button)}>${text}</span></a>`
           );
         })
         .join("") +

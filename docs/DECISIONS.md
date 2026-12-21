@@ -3154,4 +3154,5 @@ Myna Fit's `pnpm verify` failed twice for reasons that weren't bugs, on a laptop
 
   The tap script comes once, after the swap, and adds `arm` to its beacons. The rule is `armFor` in `@factory/core/experiments` (FNV-1a, as D-094), and a test runs the script against it. The app reads the static page's pick with `firstPaintArm()` and applies `armFor` itself when there was none (native, in-app navigation).
 - **Why not product.config `experiments`.** That one tags every visitor's events, including those outside `when`. This first-paint experiment is the product's own, and the product's events carry its arm.
+- A `cta.choices[]` entry may carry its own `className` { button, text }, so a static yes/no pair can look like the app's outline "no" beside a filled "yes".
 - D-172 is unused (template #200 was closed).
