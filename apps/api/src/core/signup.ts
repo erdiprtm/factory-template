@@ -10,7 +10,7 @@ import {
 } from "@factory/core/attribution";
 import { missingConsents, requiredConsents } from "@factory/core/consents";
 import type { Db } from "@factory/core/entitlements";
-import { capiEvent, cleanFbId, fbcFromClick, readFbCookies, sendCapi } from "@factory/core/meta";
+import { capiEvent, cleanFbId, fbcFromClick, isQaContent, readFbCookies, sendCapi } from "@factory/core/meta";
 import { z } from "zod";
 import { type AnalyticsEnv, experiment, serverAnalytics } from "./analytics";
 import { capiOptions, hasMarketingConsent, type MarketingEnv } from "./marketing";
@@ -85,7 +85,8 @@ export async function completeSignup(
   await background(serverAnalytics(env).track("signup_completed", { ...tag }, user.id));
   const capi = capiOptions(env);
   const userAgent = request.headers.get("user-agent");
-  if (capi && userAgent && (await hasMarketingConsent(db, user.id))) {
+  // A test visit (first-touch utm_content "qa-…", D-174) never reaches Meta.
+  if (capi && userAgent && !isQaContent(attribution?.utmContent) && (await hasMarketingConsent(db, user.id))) {
     const cookies = readFbCookies(request.headers.get("cookie") ?? "");
     const fbc =
       cleanFbId(cookies.fbc) ??

@@ -172,6 +172,7 @@ const denyShort = consentCopy.deny.length <= 10 ? consentCopy.deny : "Tolak";
       import { parseTouch, resolveTouch, withTouch } from "@factory/core/attribution/touch";
       import {
         choiceToParam,
+        isQaContent,
         loadPixel,
         MARKETING_KEY,
         MARKETING_PARAM,
@@ -205,6 +206,8 @@ const denyShort = consentCopy.deny.length <= 10 ? consentCopy.deny : "Tolak";
         }
       };
       let choice = metaPixel ? readChoice() : null;
+      // A test visit (first-touch utm_content "qa-…", D-174): the banner still asks, but no Pixel.
+      const pixelOn = Boolean(metaPixel) && !isQaContent(touch.utm_content);
       const decorateLinks = () => {
         for (const a of document.querySelectorAll("a[href]")) {
           if (!(a instanceof HTMLAnchorElement) || !appUrl || !a.href.startsWith(appUrl)) continue;
@@ -214,7 +217,7 @@ const denyShort = consentCopy.deny.length <= 10 ? consentCopy.deny : "Tolak";
         }
       };
       decorateLinks();
-      if (metaPixel && choice === "granted") loadPixel(metaPixel);
+      if (metaPixel && pixelOn && choice === "granted") loadPixel(metaPixel);
       // Microsoft Clarity (D-137): loaded only after "Izinkan", like the Pixel. Loading it with
       // consent denied still set Microsoft cookies (CLID from the tag, MUID via a Bing sync).
       const startClarity = () => {
@@ -280,7 +283,7 @@ const denyShort = consentCopy.deny.length <= 10 ? consentCopy.deny : "Tolak";
           funnel(picked === "granted" ? "consent_granted" : "consent_denied");
           if (clarityId && clarityCookieless) setClarityConsent(picked === "granted", window as never);
           else if (picked === "granted") startClarity();
-          if (picked === "granted" && metaPixel) {
+          if (picked === "granted" && metaPixel && pixelOn) {
             loadPixel(metaPixel);
             pixelTrack(document.body.dataset.pageEvent ?? "");
           }

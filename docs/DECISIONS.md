@@ -3156,3 +3156,17 @@ Myna Fit's `pnpm verify` failed twice for reasons that weren't bugs, on a laptop
 - **Why not product.config `experiments`.** That one tags every visitor's events, including those outside `when`. This first-paint experiment is the product's own, and the product's events carry its arm.
 - A `cta.choices[]` entry may carry its own `className` { button, text }, so a static yes/no pair can look like the app's outline "no" beside a filled "yes".
 - D-172 is unused (template #200 was closed).
+
+## D-174: Meta InitiateCheckout through CAPI; test visits never reach Meta (2026-12-22)
+- **Why (lolostes, Erdi).** A hard-sell ad set optimizes for Lead and sales instead of landing page views. It needs a Lead when the quiz starts and an InitiateCheckout when the plan shows, both through the Pixel and the Conversions API with one event id. Test visits (`utm_content=qa-…`, the factory's convention) must not train the ads.
+- **What.**
+  - `metaCheckout(eventId, planId)` in core/marketing (web) sends InitiateCheckout like `metaLead` (D-159): only with a "granted" choice on this device, in production. The Pixel gets the plan's price from product.config. The server takes `event: "checkout_start"` and `planId` on `/api/meta/lead` and values the event at its own `currentPrice` (never a number from the browser). An unknown or retired plan sends nothing. The endpoint still refuses any other event: purchases stay server-only.
+  - After `metaCheckout`, a plain `metaTrack("checkout_start")` on the same page load is dropped. That is the pay button's `track("checkout_start")`, which would count a second InitiateCheckout without an id.
+  - `metaLead` and `metaCheckout` return whether they went, so a product can count "once per visitor".
+  - A Purchase/Renewal through CAPI carries `custom_data.order_id` = the payment id (also its event id).
+  - Test visits: `isQaContent(utm_content)` in `@factory/core/meta`. When the first touch's `utm_content` starts with "qa-":
+    - the site's layout and the app's `initMarketing` load no Pixel (the banner still asks, so the ask can be tested);
+    - `metaTrack`, `metaLead` and `metaCheckout` do nothing;
+    - the server sends no CompleteRegistration and no Purchase/Renewal when the payment's or the user's attribution says "qa-".
+- **Where a product fires them** is its own choice (lolostes: Lead at the first question, InitiateCheckout when its paket screen shows, P-086).
+

@@ -6,6 +6,7 @@ import {
   cleanFbId,
   fbcFromClick,
   GRAPH_API_VERSION,
+  isQaContent,
   loadPixel,
   normalizeEmail,
   pixelTrack,
@@ -82,6 +83,47 @@ describe("capiEvent: Lead without an account (D-159)", () => {
     expect(e.user_data).toMatchObject({ fbp: "fb.1.1596403881668.1116446470", client_user_agent: "Mozilla/5.0" });
     expect((e.user_data as { external_id: string[] }).external_id[0]).toMatch(/^[0-9a-f]{64}$/);
     expect(e).not.toHaveProperty("custom_data");
+  });
+});
+
+describe("capiEvent: InitiateCheckout and order ids (D-174)", () => {
+  it("checkout_start is InitiateCheckout with its IDR value", async () => {
+    const e = await capiEvent({
+      event: "checkout_start",
+      eventId: "ic-abc123",
+      eventTime: new Date(0),
+      eventSourceUrl: "https://example.com/cek-level",
+      userId: "anon:device-1234567890123456",
+      valueIdr: 79_000,
+      userAgent: "UA",
+    });
+    expect(e.event_name).toBe("InitiateCheckout");
+    expect(e.custom_data).toEqual({ value: 79_000, currency: "IDR" });
+  });
+  it("a purchase carries the payment id as order_id", async () => {
+    const e = await capiEvent({
+      event: "purchase",
+      eventId: "pay_9",
+      eventTime: new Date(0),
+      eventSourceUrl: "https://example.com/",
+      email: "a@b.co",
+      userId: "u1",
+      valueIdr: 79_000,
+      orderId: "pay_9",
+      userAgent: "UA",
+    });
+    expect(e.custom_data).toEqual({ value: 79_000, currency: "IDR", order_id: "pay_9" });
+  });
+});
+
+describe("isQaContent (D-174)", () => {
+  it("is true only for a first-touch utm_content starting with qa-", () => {
+    expect(isQaContent("qa-cek-1")).toBe(true);
+    expect(isQaContent(" QA-x")).toBe(true);
+    expect(isQaContent("reel-qa-1")).toBe(false);
+    expect(isQaContent("qa")).toBe(false);
+    expect(isQaContent(null)).toBe(false);
+    expect(isQaContent(undefined)).toBe(false);
   });
 });
 

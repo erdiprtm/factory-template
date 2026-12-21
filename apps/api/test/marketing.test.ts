@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { describe, expect, it } from "vitest";
 import { sendPaymentConversion } from "../src/core/marketing";
+import { browserCapiEvent } from "../src/core/meta-lead";
 import { fakeProvider } from "../src/core/payments";
 import { app } from "../src/index";
 import { firstPlan, get, post, signInWithConsent } from "./helpers";
@@ -94,7 +95,7 @@ describe("Conversions API", () => {
       event_id: paymentId,
       action_source: "website",
       // What was paid: the founder price when that applies (D-116).
-      custom_data: { value: payment.amountIdr, currency: "IDR" },
+      custom_data: { value: payment.amountIdr, currency: "IDR", order_id: paymentId },
     });
     expect(sent.user_data).toMatchObject({
       fbp: "fb.1.1596403881668.1116446470",
@@ -115,6 +116,25 @@ describe("Conversions API", () => {
     const payment = await confirm(paymentId);
     const meta = fakeMeta();
     expect(await sendPaymentConversion(db, meta.opts, { event: "purchase", payment, email })).toBe(false);
+    expect(meta.bodies).toEqual([]);
+    expect(await db.select().from(paymentTracking).where(eq(paymentTracking.paymentId, paymentId))).toEqual([]);
+  });
+
+  it("a test visit (utm_content qa-…, D-174) sends nothing and forgets the context", async () => {
+    const email = uniqueEmail("capi-qa");
+    const cookie = await signInWithConsent(email);
+    await post("/api/consents/marketing", cookie, { granted: true });
+    const paymentId = await pay(cookie);
+    await context(paymentId);
+    const payment = await confirm(paymentId);
+    const meta = fakeMeta();
+    expect(
+      await sendPaymentConversion(db, meta.opts, {
+        event: "purchase",
+        payment: { ...payment, utmContent: "qa-1" },
+        email,
+      }),
+    ).toBe(false);
     expect(meta.bodies).toEqual([]);
     expect(await db.select().from(paymentTracking).where(eq(paymentTracking.paymentId, paymentId))).toEqual([]);
   });
@@ -155,5 +175,55 @@ describe("Meta Lead endpoint (D-159)", () => {
   it("answers 204 and sends nothing when CAPI isn't configured (template: no Pixel ID)", async () => {
     const res = await lead({ eventId: "cek-abc123", sourceUrl: "http://localhost/cek-level", marketing: "granted" });
     expect(res.status).toBe(204);
+  });
+});
+
+describe("browser events through CAPI (D-174)", () => {
+  const base = {
+    eventId: "ic-abc123",
+    sourceUrl: "https://example.com/cek-level",
+    userId: "anon:device-1234567890123456",
+    fbp: "fb.1.1596403881668.1116446470",
+    fbc: "fb.1.1554763741205.IwAR2F4",
+    clientIp: "203.0.113.5",
+    userAgent: "Mozilla/5.0",
+  };
+  it("InitiateCheckout carries the server's plan price, fbp/fbc, IP and user agent", async () => {
+    const e = await browserCapiEvent({ ...base, event: "checkout_start", planPriceIdr: 79000 });
+    expect(e).toMatchObject({
+      event_name: "InitiateCheckout",
+      event_id: "ic-abc123",
+      custom_data: { value: 79000, currency: "IDR" },
+      user_data: {
+        fbp: base.fbp,
+        fbc: base.fbc,
+        client_ip_address: "203.0.113.5",
+        client_user_agent: "Mozilla/5.0",
+      },
+    });
+    expect(e?.user_data).not.toHaveProperty("em");
+  });
+  it("InitiateCheckout without a plan price is not sent", async () => {
+    expect(await browserCapiEvent({ ...base, event: "checkout_start" })).toBeNull();
+  });
+  it("Lead has no value, even if a price is passed", async () => {
+    const e = await browserCapiEvent({ ...base, event: "quiz_complete", planPriceIdr: 79000 });
+    expect(e?.event_name).toBe("Lead");
+    expect(e).not.toHaveProperty("custom_data");
+  });
+  it("the endpoint takes checkout_start and refuses an unknown event", async () => {
+    const send = (body: unknown) =>
+      app.request(
+        "/api/meta/lead",
+        {
+          method: "POST",
+          headers: { "content-type": "application/json", "user-agent": "Mozilla/5.0" },
+          body: JSON.stringify(body),
+        },
+        env,
+      );
+    const ok = { eventId: "ic-abc123", sourceUrl: "http://localhost/cek-level", marketing: "granted" };
+    expect((await send({ ...ok, event: "checkout_start", planId: firstPlan.id })).status).toBe(204);
+    expect((await send({ ...ok, event: "purchase" })).status).toBe(400);
   });
 });

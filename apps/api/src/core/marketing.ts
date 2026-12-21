@@ -7,6 +7,7 @@ import {
   capiEvent,
   dropCheckoutContext,
   fbcFromClick,
+  isQaContent,
   paymentEventId,
   sendCapi,
   takeCheckoutContext,
@@ -47,7 +48,7 @@ export async function sendPaymentConversion(
   opts: CapiOptions,
   input: {
     event: "purchase" | "renewal";
-    payment: { id: string; userId: string; amountIdr: number; paidAt: Date | null };
+    payment: { id: string; userId: string; amountIdr: number; paidAt: Date | null; utmContent?: string | null };
     email: string;
     guestId?: string;
   },
@@ -64,6 +65,11 @@ export async function sendPaymentConversion(
   const attribution =
     (await attributionFor(db, input.payment.userId)) ??
     (input.guestId ? await attributionFor(db, input.guestId) : null);
+  // A test visit (first-touch utm_content "qa-…", D-174) never reaches Meta.
+  if (isQaContent(input.payment.utmContent) || isQaContent(attribution?.utmContent)) {
+    await dropCheckoutContext(db, input.payment.id);
+    return false;
+  }
   const fbc =
     ctx.fbc ?? (attribution?.fbclid ? fbcFromClick(attribution.fbclid, attribution.firstSeenAt.getTime()) : null);
   const event = await capiEvent({
@@ -74,6 +80,7 @@ export async function sendPaymentConversion(
     email: input.email,
     userId: input.payment.userId,
     valueIdr: input.payment.amountIdr,
+    orderId: input.payment.id,
     fbp: ctx.fbp,
     fbc,
     clientIp: ctx.clientIp,

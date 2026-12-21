@@ -1,8 +1,11 @@
 // Web: Meta Pixel behind the "iklan/marketing" consent (UU PDP, D-034). Production only, like
 // OpenPanel. No choice yet → no Pixel; the banner asks. The choice can come from the site's CTA
 // link (?mc=1|0) so a visitor isn't asked twice, and is recorded in the consents table at sign-in.
+// A test visit (first-touch utm_content "qa-…", D-174) never loads the Pixel or sends an event.
 import {
+  type BrowserCapiEvent,
   choiceFromParam,
+  isQaContent,
   loadPixel,
   MARKETING_KEY,
   MARKETING_PARAM,
@@ -61,10 +64,15 @@ export function onMarketingChange(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
+/** A test visit: its first touch's utm_content starts with "qa-" (D-174). Nothing reaches Meta. */
+export function qaVisit(): boolean {
+  return isQaContent(currentTouch()?.utm_content);
+}
+
 /** Starts the Pixel if the user said yes (root layout). */
 export async function initMarketing(): Promise<void> {
   const pixelId = product.marketing.metaPixelId;
-  if (pixelId && marketingChoice() === "granted" && (await marketingActive())) loadPixel(pixelId);
+  if (pixelId && !qaVisit() && marketingChoice() === "granted" && (await marketingActive())) loadPixel(pixelId);
 }
 
 /** Records a choice on this device; `synced` once the API has it too. Withdrawing stops the Pixel on next load. */
@@ -90,8 +98,13 @@ export async function syncMarketingConsent(serverGranted: boolean): Promise<void
   if (!stored ? serverGranted : stored.choice !== server) setMarketingChoice(server, true);
 }
 
+// Events already sent with an id through metaServerEvent on this page load: a later plain
+// metaTrack of the same event (core's track("checkout_start") on the pay button) would count twice.
+const sentWithId = new Set<string>();
+
 /** Mapped funnel events to the Pixel (a no-op without consent: the Pixel isn't loaded). */
 export function metaTrack(event: string, params?: { value?: number; currency?: "IDR" }, eventId?: string): void {
+  if (qaVisit() || (!eventId && sentWithId.has(event))) return;
   pixelTrack(event, params, eventId);
 }
 
@@ -101,13 +114,17 @@ export function fbIds(): { fbp?: string; fbc?: string } {
 }
 
 /**
- * A Lead (D-159): the visitor's first result. The Pixel's Lead and the server's CAPI Lead share
- * `eventId`, so Meta counts it once. Only with a "granted" choice on this device, in production.
+ * One event through both the Pixel and the server's CAPI, sharing `eventId` so Meta counts it once
+ * (D-159, D-174). Only with a "granted" choice on this device, in production, never on a test visit.
+ * A checkout's value: the plan's price here, the server's own price there. Returns whether it went.
  */
-export async function metaLead(eventId: string): Promise<void> {
-  if (marketingChoice() !== "granted" || !(await marketingActive())) return;
+async function metaServerEvent(event: BrowserCapiEvent, eventId: string, planId?: string): Promise<boolean> {
+  if (qaVisit() || marketingChoice() !== "granted" || !(await marketingActive())) return false;
   await initMarketing();
-  pixelTrack("quiz_complete", {}, eventId);
+  const plan = planId ? product.plans.find((p) => p.id === planId) : undefined;
+  if (event === "checkout_start" && !plan) return false;
+  sentWithId.add(event);
+  pixelTrack(event, plan ? { value: plan.priceIdr, currency: "IDR" } : {}, eventId);
   await fetch(`${apiBaseUrl()}/api/meta/lead`, {
     method: "POST",
     credentials: "include",
@@ -116,6 +133,24 @@ export async function metaLead(eventId: string): Promise<void> {
       "content-type": "application/json",
       ...(currentTouch()?.anonId ? { "x-anon-id": currentTouch()?.anonId as string } : {}),
     },
-    body: JSON.stringify({ eventId, sourceUrl: window.location.href, marketing: "granted", ...fbIds() }),
+    body: JSON.stringify({
+      eventId,
+      event,
+      ...(plan ? { planId: plan.id } : {}),
+      sourceUrl: window.location.href,
+      marketing: "granted",
+      ...fbIds(),
+    }),
   }).catch(() => null);
+  return true;
+}
+
+/** A Lead (D-159): a product's own moment (its first result, or the quiz's first answer, D-174). */
+export async function metaLead(eventId: string): Promise<boolean> {
+  return metaServerEvent("quiz_complete", eventId);
+}
+
+/** InitiateCheckout (D-174) when a product shows its plan, valued at the plan's price. */
+export async function metaCheckout(eventId: string, planId: string): Promise<boolean> {
+  return metaServerEvent("checkout_start", eventId, planId);
 }
