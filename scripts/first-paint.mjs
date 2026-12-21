@@ -74,7 +74,12 @@ export function checkFirstPaints(entries, messages) {
       e.tag?.mark,
     ].filter((k) => k !== undefined))
       if (typeof messages[key] !== "string") problems.push(`${e.path}: no message "${key}" in features/messages.ts`);
-    for (const k of [e.cta?.prompt, e.cta?.promptNote, e.cta?.clickwrapText, ...(e.cta?.choices ?? []).map((c) => c.label)])
+    for (const k of [
+      e.cta?.prompt,
+      e.cta?.promptNote,
+      e.cta?.clickwrapText,
+      ...(e.cta?.choices ?? []).map((c) => c.label),
+    ])
       if (k !== undefined && typeof messages[k] !== "string")
         problems.push(`${e.path}: no message "${k}" in features/messages.ts`);
     if (e.cta?.choices?.some((c) => c.image && !/^[a-z0-9_/-]+\.(webp|png|jpe?g|avif)$/i.test(c.image.asset ?? "")))

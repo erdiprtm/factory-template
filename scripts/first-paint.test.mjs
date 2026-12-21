@@ -179,10 +179,12 @@ describe("first paint (D-156)", () => {
     );
     expect(picks).toContain('<p class="text-lg">');
     // D-172: the small line right under the prompt, before the choices.
-    expect(picks).toMatch(/<p class="text-lg">[^<]*<\/p><p class="text-xs">1 menit · kartu<\/p><div id="first-paint-cta"/);
-    expect(() =>
-      checkFirstPaints([{ ...withCta, cta: { ...withCta.cta, promptNote: "x.gone" } }], messages),
-    ).toThrow('no message "x.gone"');
+    expect(picks).toMatch(
+      /<p class="text-lg">[^<]*<\/p><p class="text-xs">1 menit · kartu<\/p><div id="first-paint-cta"/,
+    );
+    expect(() => checkFirstPaints([{ ...withCta, cta: { ...withCta.cta, promptNote: "x.gone" } }], messages)).toThrow(
+      'no message "x.gone"',
+    );
     expect(picks).toContain('Dengan memilih, kamu setuju <a href="https://x.test/syarat/"');
     expect(picks).not.toContain("<button");
     // A choice with a photo: the photo and its button are one link.
