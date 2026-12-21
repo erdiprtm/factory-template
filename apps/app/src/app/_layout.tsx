@@ -53,8 +53,9 @@ export default function RootLayout() {
       <I18nProvider>
         <QueryClientProvider client={queryClient}>
           <Head>
-            <title>{product.name}</title>
-            <meta name="description" content={product.tagline} />
+            {/* D-171: the search title and description when the product sets them. */}
+            <title>{product.seo?.title ?? product.name}</title>
+            <meta name="description" content={product.seo?.description ?? product.tagline} />
             {/* Light-only product (D-076): form controls and scrollbars stay light too. */}
             {darkModeEnabled ? null : <meta name="color-scheme" content="light" />}
           </Head>

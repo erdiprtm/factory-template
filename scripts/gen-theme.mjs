@@ -310,15 +310,15 @@ export function renderIndexHtml(product) {
     '    <meta charset="utf-8" />',
     '    <meta httpEquiv="X-UA-Compatible" content="IE=edge" />',
     '    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />',
-    `    <title>${escapeHtml(product.name)}</title>`,
+    `    <title>${escapeHtml(product.seo?.title ?? product.name)}</title>`,
     // Link previews of any app URL a crawler reaches (D-127): name + tagline, never a blank card.
     // og:image: the site's home card once the site has its own domain (D-151); the app draws none
     // of its own. Without a domain the site's workers.dev URL isn't known here, so no image.
-    `    <meta name="description" content="${escapeHtml(product.tagline)}" />`,
+    `    <meta name="description" content="${escapeHtml(product.seo?.description ?? product.tagline)}" />`,
     '    <meta property="og:type" content="website" />',
     `    <meta property="og:site_name" content="${escapeHtml(product.name)}" />`,
-    `    <meta property="og:title" content="${escapeHtml(product.name)}" />`,
-    `    <meta property="og:description" content="${escapeHtml(product.tagline)}" />`,
+    `    <meta property="og:title" content="${escapeHtml(product.seo?.title ?? product.name)}" />`,
+    `    <meta property="og:description" content="${escapeHtml(product.seo?.description ?? product.tagline)}" />`,
     ...(product.domain?.site
       ? [
           `    <meta property="og:image" content="https://${product.domain.site}/og/home.png" />`,

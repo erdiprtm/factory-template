@@ -277,6 +277,11 @@ export const productSchema = z.object({
   slug,
   name: z.string().min(1),
   tagline: z.string().min(1),
+  /**
+   * D-171: what search engines show for the app's pages: its <title> and meta description (and
+   * og:title/og:description). Without it: the name and the tagline.
+   */
+  seo: z.object({ title: z.string().min(10).max(70), description: z.string().min(50).max(170) }).optional(),
   locale: z
     .object({ default: locale, supported: z.array(locale).nonempty() })
     .refine((l) => l.supported.includes(l.default), {

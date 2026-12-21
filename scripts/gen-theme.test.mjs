@@ -209,6 +209,17 @@ describe("installable web app (D-080)", () => {
     expect(og).toContain('<meta property="og:site_name" content="Fit" />');
     expect(og).toContain('<meta property="og:description" content="Latihan &amp; &quot;protein&quot;" />');
     expect(og).not.toContain("og:image");
+    // D-171: a product's search title and description win over the name and tagline.
+    const seo = renderIndexHtml({
+      ...noDomain,
+      name: "Fit",
+      seo: { title: "Tryout & Latihan | Fit", description: "Latihan soal bareng Fit, lengkap dengan pembahasannya." },
+    });
+    expect(seo).toContain("<title>Tryout &amp; Latihan | Fit</title>");
+    expect(seo).toContain('<meta property="og:title" content="Tryout &amp; Latihan | Fit" />');
+    expect(seo).toContain(
+      '<meta name="description" content="Latihan soal bareng Fit, lengkap dengan pembahasannya." />',
+    );
     // D-151: with its own domain, the app shell shows the site's home card.
     const img = renderIndexHtml({ ...base, domain: { app: "fit.id", site: "fit.id", anonymousHome: null } });
     expect(img).toContain('<meta property="og:image" content="https://fit.id/og/home.png" />');

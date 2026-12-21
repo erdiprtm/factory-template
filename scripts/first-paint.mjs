@@ -41,7 +41,10 @@ export function facesFor(entry, css, product) {
   const cssName = (c) => c.replace(/[^a-zA-Z0-9_-]/g, (ch) => `\\${ch}`);
   const reSource = (s) => s.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
   const keys = new Set();
-  for (const c of [entry.className?.title, entry.className?.body].join(" ").split(/\s+/).filter(Boolean)) {
+  for (const c of [entry.className?.title, entry.className?.body, entry.tag?.className?.tag]
+    .join(" ")
+    .split(/\s+/)
+    .filter(Boolean)) {
     const m = css.match(new RegExp(`\\.${reSource(cssName(c))}\\{[^}]*?font-family:([^;}]+)`));
     const first = m?.[1]
       .split(",")[0]
@@ -61,7 +64,15 @@ export function checkFirstPaints(entries, messages) {
       problems.push(`${e.path}: a path is lowercase segments like "/cek-level" (not "/", which the Worker answers)`);
     if (seen.has(e.path)) problems.push(`${e.path}: listed twice`);
     seen.add(e.path);
-    for (const key of [e.title, e.body, e.cta?.label].filter((k) => k !== undefined))
+    for (const key of [
+      e.title,
+      e.body,
+      e.cta?.label,
+      e.tag?.before,
+      e.tag?.flip?.from,
+      e.tag?.flip?.to,
+      e.tag?.mark,
+    ].filter((k) => k !== undefined))
       if (typeof messages[key] !== "string") problems.push(`${e.path}: no message "${key}" in features/messages.ts`);
     for (const k of [e.cta?.prompt, e.cta?.clickwrapText, ...(e.cta?.choices ?? []).map((c) => c.label)])
       if (k !== undefined && typeof messages[k] !== "string")
@@ -108,17 +119,47 @@ export function renderFirstPaint(entry, messages, product, faces = [], extras = 
     // what the real one does. If the real heading were larger, Chrome would make it the LCP again.
     `#first-paint h1,#first-paint p{margin:0;white-space:pre-wrap;overflow-wrap:break-word}` +
     `:where(#first-paint h1){font:800 32px/1.2 ${sys}}${darkCss}${faces.map(fontFace).join("")}</style>`;
-  const body = entry.body ? `<p${cls("body")}>${escapeHtml(messages[entry.body])}</p>` : "";
+  const body =
+    (entry.body ? `<p${cls("body")}>${escapeHtml(messages[entry.body])}</p>` : "") + tagHtml(entry, messages);
   const root =
     `<div id="root"><div id="first-paint"${cls("page")} aria-busy="true"><div${cls("screen")}><div${cls("block")}>` +
     `<h1${cls("title")}>${escapeHtml(messages[entry.title])}</h1>${body}</div>${imageHtml(entry, extras)}</div>` +
     `${ctaHtml(entry, messages, product, extras)}</div></div>`;
-  return { style: entry.cta || entry.image ? style.replace("</style>", `${EXTRA_CSS}</style>`) : style, root };
+  const extra = (entry.cta || entry.image ? EXTRA_CSS : "") + (entry.tag ? TAG_CSS : "");
+  return { style: extra ? style.replace("</style>", `${extra}</style>`) : style, root };
 }
 
 // D-165: a button that looks like a button before the app's CSS, its pressed state (a small spinner
 // beside the label, outside the flow so nothing moves; one gentle press), and links. Reduced motion:
 // no press, the spinner stands still.
+/** D-171: the tag line. The words read as one ("#2027JadiPNS"); the flip's old word is hidden from readers. */
+function tagHtml(entry, messages) {
+  const t = entry.tag;
+  if (!t) return "";
+  const m = (k) => (k ? escapeHtml(messages[k]) : "");
+  const flip = t.flip
+    ? `<span class="fp-flip"><span class="fp-old" aria-hidden="true">${m(t.flip.from)}</span><span class="fp-new">${m(t.flip.to)}</span></span>`
+    : "";
+  const mark = t.mark
+    ? `<span class="fp-mark"><span class="fp-mark-bg${t.className?.mark ? ` ${escapeHtml(t.className.mark)}` : ""}" aria-hidden="true"></span>${m(t.mark)}</span>`
+    : "";
+  return `<p id="first-paint-tag"${attr("class", t.className?.tag)}>${m(t.before)}${flip}${mark}</p>`;
+}
+
+// D-171: split-flap (the old word turns away 0.1–0.45 s, the new one turns in 0.45–0.8 s), then the
+// highlighter sweeps left to right (0.75–1.05 s). Transforms only: nothing reflows.
+const TAG_CSS =
+  "#first-paint-tag .fp-flip{display:inline-grid;perspective:300px;vertical-align:bottom}" +
+  "#first-paint-tag .fp-flip>span{grid-area:1/1;backface-visibility:hidden;transform-origin:50% 55%}" +
+  "#first-paint-tag .fp-old{animation:fp-out .35s ease-in .1s both}" +
+  "#first-paint-tag .fp-new{animation:fp-in .35s ease-out .45s both}" +
+  "#first-paint-tag .fp-mark{position:relative;display:inline-block;z-index:0;padding:0 .15em}" +
+  "#first-paint-tag .fp-mark-bg{position:absolute;inset:.1em 0;z-index:-1;border-radius:.2em;transform-origin:0 50%;animation:fp-sweep .3s ease-out .75s both}" +
+  "@keyframes fp-out{from{transform:rotateX(0)}to{transform:rotateX(90deg);visibility:hidden}}" +
+  "@keyframes fp-in{from{transform:rotateX(-90deg)}to{transform:rotateX(0)}}" +
+  "@keyframes fp-sweep{from{transform:scaleX(0)}to{transform:scaleX(1)}}" +
+  "@media (prefers-reduced-motion:reduce){#first-paint-tag .fp-old{animation:none;visibility:hidden}#first-paint-tag .fp-new,#first-paint-tag .fp-mark-bg{animation:none}}";
+
 const EXTRA_CSS =
   "#first-paint button{display:flex;flex-direction:column;border:0;margin:0;font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}" +
   ":where(#first-paint button){font-weight:700}" +
