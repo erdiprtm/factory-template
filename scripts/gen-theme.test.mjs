@@ -187,7 +187,7 @@ describe("installable web app (D-080)", () => {
   });
 
   it("index.html carries the manifest, theme-color and Apple tags only when enabled", () => {
-    const html = renderIndexHtml({ ...base, name: 'A & "B"' });
+    const html = renderIndexHtml({ ...base, seo: undefined, name: 'A & "B"' });
     expect(html).toContain(`<html lang="${product.locale.default}">`);
     expect(html).toContain("<title>A &amp; &quot;B&quot;</title>");
     expect(html).toContain('<link rel="manifest" href="/manifest.webmanifest" />');
@@ -202,7 +202,8 @@ describe("installable web app (D-080)", () => {
     expect(html).toContain("prefers-reduced-motion");
     // D-127: link previews of the app shell show the name and tagline.
     // Without a domain (a product repo's own config may have one, D-151).
-    const noDomain = { ...base, domain: { app: null, site: null, anonymousHome: null } };
+    // A product repo's config may set seo (D-171): these cases test the name and tagline fallback.
+    const noDomain = { ...base, seo: undefined, domain: { app: null, site: null, anonymousHome: null } };
     const og = renderIndexHtml({ ...noDomain, name: "Fit", tagline: 'Latihan & "protein"' });
     expect(og).toContain('<meta name="description" content="Latihan &amp; &quot;protein&quot;" />');
     expect(og).toContain('<meta property="og:title" content="Fit" />');
