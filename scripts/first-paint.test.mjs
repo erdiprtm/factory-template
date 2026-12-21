@@ -128,7 +128,7 @@ describe("first paint (D-156)", () => {
           before: "x.title",
           flip: { from: "x.body", to: "x.cta" },
           mark: "x.title",
-          className: { tag: "text-lg", mark: "bg-accent" },
+          className: { tag: "text-lg", mark: "bg-accent", markText: "text-foreground" },
         },
       },
       messages,
@@ -136,7 +136,7 @@ describe("first paint (D-156)", () => {
       [],
     );
     expect(tagged).toContain(
-      '<p id="first-paint-tag" class="text-lg">Cek &lt;Peluang&gt; &amp; &quot;Lolos&quot;<span class="fp-flip"><span class="fp-old" aria-hidden="true">8 soal, 5 menit.</span><span class="fp-new">Mulai →</span></span><span class="fp-mark"><span class="fp-mark-bg bg-accent" aria-hidden="true"></span>',
+      '<p id="first-paint-tag" class="text-lg">Cek &lt;Peluang&gt; &amp; &quot;Lolos&quot;<span class="fp-flip"><span class="fp-old" aria-hidden="true">8 soal, 5 menit.</span><span class="fp-new">Mulai →</span></span><span class="fp-mark text-foreground"><span class="fp-mark-bg bg-accent" aria-hidden="true"></span>',
     );
     expect(tagged).toContain("@keyframes fp-in");
     expect(tagged).toContain("@media (prefers-reduced-motion:reduce){#first-paint-tag .fp-old");
