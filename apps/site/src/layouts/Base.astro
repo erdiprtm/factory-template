@@ -37,6 +37,10 @@ const consentSheet = consentMode === "sheet";
 const consentSheetLook = consentMode === "sheet" || consentMode === "sticky";
 // D-139: "compact" behaves like sticky but is one row: a short line, the policy link, two buttons.
 const consentCompact = consentMode === "compact";
+// D-175: "card" floats above the bottom edge with the product's picture, a bold title, the body and
+// two equal buttons; it slides up after ~1.5 s or the first scroll and moves out of the CTA's way.
+const consentCard = consentMode === "card";
+const consentImage = product.marketing.consent.image;
 const consentCopy = {
   title: "Privasi & iklan",
   // D-137: with Clarity, the default words also say what "Izinkan" turns on there.
@@ -126,13 +130,35 @@ const denyShort = consentCopy.deny.length <= 10 ? consentCopy.deny : "Tolak";
           aria-modal={consentSheet ? "true" : undefined}
           aria-label={consentCopy.title}
           class:list={[
-            "fixed inset-x-0 bottom-0 z-[60] border-t border-border bg-card shadow-lg",
-            consentCompact ? "px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2" : "p-4",
+            consentCard
+              ? "fixed inset-x-3 bottom-[max(14px,env(safe-area-inset-bottom))] z-[60] mx-auto max-w-md rounded-[22px] bg-card p-4 text-card-foreground shadow-[0_10px_30px_rgba(21,19,31,0.28)] transition-transform duration-500 ease-[cubic-bezier(.34,1.56,.64,1)] motion-reduce:transition-none"
+              : "fixed inset-x-0 bottom-0 z-[60] border-t border-border bg-card shadow-lg",
+            !consentCard && (consentCompact ? "px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2" : "p-4"),
             consentSheetLook && "rounded-t-2xl px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-5",
             consentSheet && "min-h-[25vh]",
           ]}
         >
-          {consentCompact ? (
+          {consentCard ? (
+            <div class="flex flex-col gap-3.5">
+              <div class="flex items-start gap-3">
+                {consentImage && <img src={consentImage} alt="" width="46" height="46" class="h-[46px] w-[46px] shrink-0" />}
+                <div class="flex min-w-0 flex-col gap-1">
+                  <p class="text-[17px] font-bold leading-[1.3]">{consentCopy.title}</p>
+                  <p class="text-sm leading-[1.4] text-muted-foreground">
+                    {consentCopy.body} <a href="/privasi/" class="underline">Kebijakan</a>
+                  </p>
+                </div>
+              </div>
+              {/* Same size, border and weight, one tap each, nothing pre-selected (D-107); "primary" fills "Izinkan" with the accent. */}
+              <div class="flex gap-2.5">
+                <button id="consent-deny" type="button" class="h-[50px] flex-1 rounded-[14px] border-2 border-foreground bg-card font-bold text-foreground">{consentCopy.deny}</button>
+                <button id="consent-allow" type="button" class:list={["flex h-[50px] flex-1 items-center justify-center gap-1.5 rounded-[14px] border-2 border-foreground font-bold", allowPrimary ? "bg-accent text-accent-foreground" : "bg-card text-foreground"]}>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                  {consentCopy.allow}
+                </button>
+              </div>
+            </div>
+          ) : consentCompact ? (
             <div class="mx-auto flex max-w-5xl items-center gap-2 text-sm">
               <p class="min-w-0 flex-1 leading-snug">
                 {consentCopy.short ?? consentCopy.title}{" "}
@@ -162,6 +188,7 @@ const denyShort = consentCopy.deny.length <= 10 ? consentCopy.deny : "Tolak";
       // Standard events (Section 9) to OpenPanel. Bundled by Astro into a file (CSP: script-src 'self').
       // data-op-client is set only on production builds with a client ID; otherwise this is a no-op.
       import {
+        CONSENT_WHERE,
         createAnalytics,
         isClientFunnelEvent,
         noopAnalytics,
@@ -251,17 +278,51 @@ const denyShort = consentCopy.deny.length <= 10 ? consentCopy.deny : "Tolak";
         }
         // D-135 "sticky": no lock, no dim. While it's open the page gets bottom padding as tall as the
         // sheet (measured, and re-measured if it changes), so the last content and CTAs stay tappable.
-        const sticky = banner.dataset.mode === "sticky" || banner.dataset.mode === "compact";
+        const card = banner.dataset.mode === "card";
+        const sticky = banner.dataset.mode === "sticky" || banner.dataset.mode === "compact" || card;
         const padBefore = document.body.style.paddingBottom;
+        // The card floats 14 px above the edge: the page's end stays reachable above it.
         const pad = () => {
-          document.body.style.paddingBottom = `${Math.ceil(banner.getBoundingClientRect().height)}px`;
+          document.body.style.paddingBottom = `${Math.ceil(banner.offsetHeight + (card ? 28 : 0))}px`;
         };
+        // D-175 "card": hidden below the edge, then up after 1.5 s or the first scroll (no motion
+        // with prefers-reduced-motion: just shown). The page's main CTA (data-consent-clear) wins: while
+        // it would sit under the card, the card moves down by the overlap, back up once it scrolls away.
+        let cardShown = false;
+        const placeCard = () => {
+          const bottomGap = Number.parseFloat(getComputedStyle(banner).bottom) || 0;
+          const restTop = window.innerHeight - bottomGap - banner.offsetHeight;
+          let push = 0;
+          for (const el of document.querySelectorAll("[data-consent-clear]")) {
+            const r = el.getBoundingClientRect();
+            if (r.width === 0 || r.bottom <= 0 || r.top >= window.innerHeight) continue;
+            push = Math.max(push, r.bottom + 8 - restTop);
+          }
+          banner.style.transform = cardShown ? `translateY(${Math.max(0, push)}px)` : "translateY(calc(100% + 32px))";
+        };
+        const revealCard = () => {
+          if (cardShown) return;
+          cardShown = true;
+          placeCard();
+        };
+        const onCardScroll = () => (cardShown ? placeCard() : revealCard());
+        if (card) {
+          placeCard();
+          if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) revealCard();
+          else window.setTimeout(revealCard, 1500);
+          window.addEventListener("scroll", onCardScroll, { passive: true });
+          window.addEventListener("resize", placeCard);
+        }
         const resize = sticky && "ResizeObserver" in window ? new ResizeObserver(pad) : null;
         if (sticky) {
           pad();
           resize?.observe(banner);
         }
         const unlock = () => {
+          if (card) {
+            window.removeEventListener("scroll", onCardScroll);
+            window.removeEventListener("resize", placeCard);
+          }
           if (sticky) {
             resize?.disconnect();
             document.body.style.paddingBottom = padBefore;
@@ -280,7 +341,8 @@ const denyShort = consentCopy.deny.length <= 10 ? consentCopy.deny : "Tolak";
           } catch {}
           banner.hidden = true;
           decorateLinks();
-          funnel(picked === "granted" ? "consent_granted" : "consent_denied");
+          // Where it was chosen (D-175): the site's ask.
+          funnel(picked === "granted" ? "consent_granted" : "consent_denied", CONSENT_WHERE.bar);
           if (clarityId && clarityCookieless) setClarityConsent(picked === "granted", window as never);
           else if (picked === "granted") startClarity();
           if (picked === "granted" && metaPixel && pixelOn) {
@@ -294,7 +356,7 @@ const denyShort = consentCopy.deny.length <= 10 ? consentCopy.deny : "Tolak";
 
       // Funnel steps are also stored first-party by the app's API. sendBeacon with text/plain is
       // a simple cross-origin request (no preflight) and survives the navigation a CTA starts.
-      const funnel = (event: string) => {
+      const funnel = (event: string, step?: number) => {
         if (!appUrl || !isClientFunnelEvent(event)) return;
         const body = JSON.stringify({
           anonId: touch.anonId,
@@ -302,7 +364,7 @@ const denyShort = consentCopy.deny.length <= 10 ? consentCopy.deny : "Tolak";
           utm_campaign: touch.utm_campaign,
           utm_content: touch.utm_content,
           path: location.pathname.slice(0, 200), // D-133: per-page funnels; never the query
-          events: [{ event }],
+          events: [{ event, ...(step === undefined ? {} : { step }) }],
         });
         try {
           navigator.sendBeacon(`${appUrl}/api/events`, new Blob([body], { type: "text/plain" }));

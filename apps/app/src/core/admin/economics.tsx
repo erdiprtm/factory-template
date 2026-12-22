@@ -162,7 +162,14 @@ function Funnel({
 }
 
 type FunnelSteps = Parameters<typeof Funnel>[0]["steps"];
-type ConsentCounts = { shown: number; granted: number; denied: number; noChoice: number };
+type ConsentChoices = { granted: number; denied: number };
+type ConsentCounts = {
+  shown: number;
+  granted: number;
+  denied: number;
+  noChoice: number;
+  byWhere?: Record<"bar" | "flow" | "banner" | "other", ConsentChoices>;
+};
 
 /** The marketing consent ask (D-107): asked, allowed, declined, no choice, overall and per A/B arm. */
 function ConsentCard({ total, arms }: { total: ConsentCounts; arms: { name: string; counts: ConsentCounts }[] }) {
@@ -175,6 +182,17 @@ function ConsentCard({ total, arms }: { total: ConsentCounts; arms: { name: stri
       <CardDescription>{t("econ.consentHint")}</CardDescription>
       <CardContent className="gap-2">
         <Text testID="consent-total">{line(total)}</Text>
+        {/* D-175: where each device's latest choice was made. */}
+        {total.byWhere ? (
+          <Text testID="consent-where" variant="small">
+            {`${t("econ.consentWhere")}: ${
+              (["bar", "flow", "banner", "other"] as const)
+                .filter((w) => total.byWhere && total.byWhere[w].granted + total.byWhere[w].denied > 0)
+                .map((w) => `${t(`econ.where.${w}`)} ${total.byWhere?.[w].granted}/${total.byWhere?.[w].denied}`)
+                .join(" · ") || "-"
+            }`}
+          </Text>
+        ) : null}
         {arms.map((a) => (
           <Text key={a.name} variant="small">{`${a.name}: ${line(a.counts)}`}</Text>
         ))}

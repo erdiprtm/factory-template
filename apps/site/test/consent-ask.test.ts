@@ -59,3 +59,38 @@ describe("site Pixel on a test visit (D-174)", () => {
     }
   });
 });
+
+describe("site consent card (D-175)", () => {
+  const src = readFileSync(new URL("../src/layouts/Base.astro", import.meta.url), "utf8");
+
+  it("config: card mode and a site-path picture; anything else is refused", () => {
+    const c = defineProduct({
+      ...base,
+      marketing: { metaPixelId: null, consent: { siteAskMode: "card", image: "/img/mascot.svg" } },
+    } as ProductConfigInput).marketing.consent;
+    expect(c).toMatchObject({ siteAskMode: "card", image: "/img/mascot.svg" });
+    expect(() =>
+      defineProduct({
+        ...base,
+        marketing: { metaPixelId: null, consent: { image: "https://x.test/a.png" } },
+      } as ProductConfigInput),
+    ).toThrow(/site path/);
+  });
+
+  it("slides up after 1.5 s or the first scroll, shows at once with reduced motion, and clears the CTA", () => {
+    expect(src).toMatch(/window\.setTimeout\(revealCard, 1500\)/);
+    expect(src).toMatch(/prefers-reduced-motion: reduce\)"\)\.matches\) revealCard\(\)/);
+    expect(src).toMatch(/motion-reduce:transition-none/);
+    expect(src).toMatch(/querySelectorAll\("\[data-consent-clear\]"\)/);
+    // No close button and no timer that hides it: it stays until answered.
+    const card = src.slice(src.indexOf("{consentCard ? ("), src.indexOf(") : consentCompact ? ("));
+    expect(card).not.toMatch(/consent-close|✕/);
+    expect(card).toMatch(/id="consent-deny"/);
+    expect(card).toMatch(/id="consent-allow"/);
+    expect(card).toMatch(/href="\/privasi\/"/);
+  });
+
+  it("the site's choice is sent with where it was made (bar)", () => {
+    expect(src).toMatch(/"consent_denied", CONSENT_WHERE\.bar\)/);
+  });
+});

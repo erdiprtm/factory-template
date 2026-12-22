@@ -138,6 +138,8 @@ export async function loadEconomics(db: Db, o: EconomicsOptions) {
       userId: funnelEvents.userId,
       experiment: funnelEvents.experiment,
       variant: funnelEvents.variant,
+      // Where a consent choice was made (D-175); a funnel step number for other events.
+      step: funnelEvents.step,
     })
     .from(funnelEvents)
     .where(

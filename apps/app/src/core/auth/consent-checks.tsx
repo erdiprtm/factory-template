@@ -111,7 +111,7 @@ export function ClickwrapLine() {
   );
 }
 
-function DocLink({ href, label }: { href: string; label: string }) {
+export function DocLink({ href, label }: { href: string; label: string }) {
   return (
     <Text
       role="link"
