@@ -864,7 +864,17 @@ export const productSchema = z.object({
           // dim); it stays until a choice is made, and the page gets bottom padding its height.
           // "compact" (D-139): sticky's behaviour in one short row (a line, a Kebijakan link, Tolak and
           // Izinkan side by side), so it covers little of the hero on a phone.
-          siteAskMode: z.enum(["bar", "sheet", "sticky", "compact"]).default("bar"),
+          // "card" (D-175): a floating card (side margins, above the bottom edge) with the product's
+          // picture, the title in bold, the body under it with the Kebijakan link, and two equal
+          // buttons. It slides up ~1.5 s after load or on the first scroll, stays until answered,
+          // never locks the page, and moves down out of the way of a `data-consent-clear` element
+          // (the page's main CTA). The app's banner takes the same look (slot consentBannerArt).
+          siteAskMode: z.enum(["bar", "sheet", "sticky", "compact", "card"]).default("bar"),
+          // D-175: the card's picture, a site path ("/img/mascot.svg"), shown at 46 px.
+          image: z
+            .string()
+            .regex(/^\/[\w./-]+\.(svg|png|webp)$/, "a site path like /img/mascot.svg")
+            .optional(),
         })
         .default({ askAt: "first_visit", copy: {}, siteAskPaths: [], allowStyle: "equal", siteAskMode: "bar" }),
     })

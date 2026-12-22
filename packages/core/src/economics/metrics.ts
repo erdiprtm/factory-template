@@ -2,6 +2,8 @@
 // number in /admin is unit-tested. Money is integer IDR; spend is what Ads Manager reports as
 // "Amount spent" (before the 11% ad tax, which the target-CAC calculator adds).
 
+import { type ConsentWhere, consentWhereOf } from "../analytics";
+
 export type SpendEntry = { date: string; channel: string; campaign: string; amountIdr: number };
 export type Acquisition = { userId: string; campaign: string | null; firstSeenAt: Date };
 export type PaidPayment = { userId: string; amountIdr: number; paidAt: Date; months: number };
@@ -169,27 +171,45 @@ export function biggestDrop(steps: FunnelStepResult[]): string | null {
 
 // ---- Marketing consent (D-107) ----------------------------------------------------------------
 
-export type ConsentCounts = { shown: number; granted: number; denied: number; noChoice: number };
+export type ConsentChoices = { granted: number; denied: number };
+export type ConsentCounts = {
+  shown: number;
+  granted: number;
+  denied: number;
+  noChoice: number;
+  /** Each device's latest choice by where it was made (D-175): bar, flow, banner, other (untagged). */
+  byWhere: Record<ConsentWhere | "other", ConsentChoices>;
+};
 
 /**
  * Distinct devices asked for the "iklan/marketing" consent and what they chose. A device that chose
  * counts once, by its latest choice; "no choice" = asked and never answered (which counts as no).
  * Devices that answered without a recorded ask (e.g. the site asked before this was counted) still
- * count as asked.
+ * count as asked. A choice's `step` says where it was made (D-175).
  */
-export function computeConsent(events: { event: string; visitor: string }[]): ConsentCounts {
+export function computeConsent(events: { event: string; visitor: string; step?: number | null }[]): ConsentCounts {
   const asked = new Set<string>();
-  const latest = new Map<string, "granted" | "denied">();
+  const latest = new Map<string, { choice: "granted" | "denied"; where: ConsentWhere | "other" }>();
   for (const e of events) {
     if (e.event === "consent_shown") asked.add(e.visitor);
     if (e.event === "consent_granted" || e.event === "consent_denied") {
       asked.add(e.visitor);
-      latest.set(e.visitor, e.event === "consent_granted" ? "granted" : "denied");
+      latest.set(e.visitor, {
+        choice: e.event === "consent_granted" ? "granted" : "denied",
+        where: consentWhereOf(e.step),
+      });
     }
   }
-  const granted = [...latest.values()].filter((c) => c === "granted").length;
+  const byWhere: ConsentCounts["byWhere"] = {
+    bar: { granted: 0, denied: 0 },
+    flow: { granted: 0, denied: 0 },
+    banner: { granted: 0, denied: 0 },
+    other: { granted: 0, denied: 0 },
+  };
+  for (const { choice, where } of latest.values()) byWhere[where][choice] += 1;
+  const granted = [...latest.values()].filter((c) => c.choice === "granted").length;
   const denied = latest.size - granted;
-  return { shown: asked.size, granted, denied, noChoice: asked.size - latest.size };
+  return { shown: asked.size, granted, denied, noChoice: asked.size - latest.size, byWhere };
 }
 
 // ---- Target CAC ------------------------------------------------------------------------------

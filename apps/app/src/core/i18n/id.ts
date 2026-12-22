@@ -229,6 +229,7 @@ export const id = {
   "marketing.banner.toggle": "Izinkan pelacakan iklan (Meta)",
   "marketing.banner.allow": "Izinkan",
   "marketing.banner.deny": "Tidak, terima kasih",
+  "marketing.banner.policy": "Kebijakan",
   "account.marketingHint":
     "Jika diizinkan, data kunjungan dan pembelian (email dalam bentuk acak/hash) dikirim ke Meta untuk mengukur iklan.",
   "quiz.back": "Kembali",
@@ -304,6 +305,11 @@ export const id = {
   "econ.granted": "Izinkan",
   "econ.denied": "Tolak",
   "econ.noChoice": "Belum memilih",
+  "econ.consentWhere": "Pilihan per tempat (izinkan/tolak)",
+  "econ.where.bar": "situs",
+  "econ.where.flow": "alur",
+  "econ.where.banner": "banner app",
+  "econ.where.other": "lainnya",
   "econ.experiment": "Eksperimen",
   "econ.experimentHint":
     "Funnel yang sama, dipisah per varian. Bandingkan hanya setelah tiap varian punya cukup pengunjung.",

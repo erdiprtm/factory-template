@@ -164,7 +164,27 @@ describe("computeConsent (D-107)", () => {
         ev("consent_granted", "e"), // changed their mind: latest wins
         ev("lp_view", "f"),
       ]),
-    ).toEqual({ shown: 5, granted: 2, denied: 2, noChoice: 1 });
-    expect(computeConsent([])).toEqual({ shown: 0, granted: 0, denied: 0, noChoice: 0 });
+    ).toMatchObject({ shown: 5, granted: 2, denied: 2, noChoice: 1 });
+    expect(computeConsent([])).toMatchObject({ shown: 0, granted: 0, denied: 0, noChoice: 0 });
+  });
+
+  it("splits each device's latest choice by where it was made (D-175): step 1 bar, 2 flow, 3 banner", () => {
+    const c = computeConsent([
+      { event: "consent_shown", visitor: "a" },
+      { event: "consent_granted", visitor: "a", step: 1 },
+      { event: "consent_denied", visitor: "b", step: 2 },
+      { event: "consent_granted", visitor: "c", step: 2 },
+      { event: "consent_denied", visitor: "d", step: 3 },
+      { event: "consent_denied", visitor: "e" }, // before D-175: untagged
+      { event: "consent_denied", visitor: "f", step: 1 },
+      { event: "consent_granted", visitor: "f", step: 2 }, // refused the bar, then said yes in the flow
+    ]);
+    expect(c.byWhere).toEqual({
+      bar: { granted: 1, denied: 0 },
+      flow: { granted: 2, denied: 1 },
+      banner: { granted: 0, denied: 1 },
+      other: { granted: 0, denied: 1 },
+    });
+    expect(c).toMatchObject({ granted: 3, denied: 3 });
   });
 });

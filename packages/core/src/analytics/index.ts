@@ -31,6 +31,15 @@ export const FUNNEL_EVENTS = [
 ] as const;
 export type FunnelEvent = (typeof FUNNEL_EVENTS)[number];
 
+/**
+ * Where a consent choice was made (D-175), sent as the consent event's `step`: the site's ask,
+ * a product's own ask inside its flow, or the app's banner. /admin splits the choices by it.
+ */
+export const CONSENT_WHERE = { bar: 1, flow: 2, banner: 3 } as const;
+export type ConsentWhere = keyof typeof CONSENT_WHERE;
+export const consentWhereOf = (step: number | null | undefined): ConsentWhere | "other" =>
+  (Object.keys(CONSENT_WHERE) as ConsentWhere[]).find((k) => CONSENT_WHERE[k] === step) ?? "other";
+
 /** Funnel events a browser may report (first-party POST /api/events). */
 export const CLIENT_FUNNEL_EVENTS = [
   "site_view",

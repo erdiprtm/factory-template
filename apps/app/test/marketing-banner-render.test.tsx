@@ -6,6 +6,8 @@ import { describe, expect, it, vi } from "vitest";
 const s = vi.hoisted(() => ({
   askAt: "first_visit" as string,
   copy: {} as Record<string, unknown>,
+  mode: "bar" as string,
+  props: [] as unknown[],
   signedIn: false,
   choice: null as string | null,
   chosen: [] as string[],
@@ -27,6 +29,10 @@ vi.mock("../../../product.config", async (orig) => {
           get copy() {
             return s.copy;
           },
+          get siteAskMode() {
+            return s.mode;
+          },
+          allowStyle: "primary",
         },
       },
     },
@@ -48,16 +54,22 @@ vi.mock("../src/core/marketing", () => ({
   },
   syncMarketingConsent: async () => {},
 }));
-vi.mock("../src/core/analytics", () => ({ track: (e: string) => s.tracked.push(e) }));
+vi.mock("../src/core/analytics", () => ({
+  track: (e: string, p?: unknown) => {
+    s.tracked.push(e);
+    s.props.push(p);
+  },
+}));
+vi.mock("../src/features/slots", () => ({ slots: {} }));
 vi.mock("../src/core/auth/use-me", () => ({
   useMe: () => ({ data: s.signedIn ? { user: { email: "a@example.com" }, marketingConsent: false } : { user: null } }),
 }));
 
-async function show(askAt: string, copy: Record<string, unknown> = {}) {
+async function show(askAt: string, copy: Record<string, unknown> = {}, mode = "bar") {
   cleanup();
   vi.resetModules();
   window.localStorage.clear();
-  Object.assign(s, { askAt, copy, choice: null, chosen: [], tracked: [] });
+  Object.assign(s, { askAt, copy, mode, choice: null, chosen: [], tracked: [], props: [] });
   s.listeners.clear();
   const { MarketingBanner } = await import("../src/core/marketing-banner");
   const { I18nProvider } = await import("../src/core/i18n");
@@ -155,5 +167,25 @@ describe("marketing consent banner", { timeout: 120_000 }, () => {
     );
     await act(async () => {});
     expect(screen.queryByTestId("consent-allow")).toBeNull();
+  });
+
+  it("card (D-175): the product's words, the policy link, two equal buttons, the choice tagged banner", async () => {
+    const { t } = await import("../src/core/i18n");
+    const copy = {
+      id: { title: "Boleh catat iklannya?", body: "Biar makin banyak yang tahu kami.", allow: "Boleh", deny: "Nggak" },
+    };
+    await show("first_visit", copy, "card");
+    expect(await screen.findByTestId("consent-card")).toBeTruthy();
+    expect(screen.getByText("Boleh catat iklannya?")).toBeTruthy();
+    expect(screen.getByRole("link", { name: t("marketing.banner.policy") })).toBeTruthy();
+    expect(screen.queryByTestId("consent-close")).toBeNull();
+    const allow = screen.getByTestId("consent-allow");
+    const deny = screen.getByTestId("consent-deny");
+    // Same size, border and weight; only the fill differs (allowStyle "primary").
+    expect(allow.className.replace("bg-accent", "")).toBe(deny.className.replace("bg-card", ""));
+    fireEvent.click(allow);
+    expect(s.chosen).toEqual(["granted"]);
+    expect(s.tracked.at(-1)).toBe("consent_granted");
+    expect(s.props.at(-1)).toEqual({ step: 3 });
   });
 });

@@ -3170,3 +3170,12 @@ Myna Fit's `pnpm verify` failed twice for reasons that weren't bugs, on a laptop
     - the server sends no CompleteRegistration and no Purchase/Renewal when the payment's or the user's attribution says "qa-".
 - **Where a product fires them** is its own choice (lolostes: Lead at the first question, InitiateCheckout when its paket screen shows, P-086).
 
+## D-175: A consent "card" ask; each choice says where it was made (2026-12-22)
+- **Why (lolostes, Erdi).** /admin showed 360 asked, 4% Izinkan, 90% no choice: the slim bar is easy to ignore. lolostes tries a friendlier card on the site plus an ask inside its own flow, and needs /admin to tell the two apart.
+- **What.**
+  - `siteAskMode: "card"`: a white card floating 12 px from the sides and 14 px from the bottom, with the product's picture (`consent.image`, a site path), a bold title, the body with the policy link, and two equal 50 px buttons (✓ on Izinkan; `allowStyle: "primary"` fills it with the accent). It never blocks the page and never hides by itself; there is no ✕. It starts below the edge and slides up after 1.5 s or the first scroll, whichever comes first, with a small overshoot. With prefers-reduced-motion it is just shown.
+  - The page's main CTA wins: an element marked `data-consent-clear` that would sit under the card pushes the card down by the overlap (recomputed on scroll and resize). The body gets bottom padding so the page's end stays reachable.
+  - The app banner (D-107) draws the same card in "card" mode, with the product's picture from the `consentBannerArt` slot.
+  - Where: `consent_granted`/`consent_denied` carry `step` = `CONSENT_WHERE` from `@factory/core/analytics` (bar 1 = site ask, flow 2 = a product's own in-flow ask, banner 3 = the app banner). It reuses the `funnel_events.step` column: no migration. `computeConsent` adds `byWhere` (each device's latest choice and where it was made); /admin's "Izin iklan" card shows it in one line. Older events without a step count as "other".
+- **Wording.** D-107 still holds: the product's words say what is turned on and why, a policy link, two equal one-tap buttons, nothing pre-chosen.
+

@@ -122,9 +122,9 @@ describe("/admin consent counts (D-107)", () => {
       benchmarks: {},
       experiment,
     });
-    expect(e.consent).toEqual({ shown: 3, granted: 1, denied: 1, noChoice: 1 });
+    expect(e.consent).toMatchObject({ shown: 3, granted: 1, denied: 1, noChoice: 1 });
     const arm = (v: string) => e.experiment?.variants.find((x) => x.variant === v)?.consent;
-    expect(arm("short")).toEqual({ shown: 1, granted: 1, denied: 0, noChoice: 0 });
-    expect(arm("long")).toEqual({ shown: 2, granted: 0, denied: 1, noChoice: 1 });
+    expect(arm("short")).toMatchObject({ shown: 1, granted: 1, denied: 0, noChoice: 0 });
+    expect(arm("long")).toMatchObject({ shown: 2, granted: 0, denied: 1, noChoice: 1 });
   });
 });

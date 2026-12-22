@@ -1,8 +1,12 @@
+import { CONSENT_WHERE } from "@factory/core/analytics";
 import { Button, Text } from "@factory/ui";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Pressable, View } from "react-native";
 import product from "../../../../product.config";
+import { slots } from "../features/slots";
 import { track } from "./analytics";
+import { DocLink } from "./auth/consent-checks";
+import { legalUrls } from "./auth/legal-links";
 import { useMe } from "./auth/use-me";
 import { firstResultSeen } from "./billing/placement";
 import { useI18n } from "./i18n";
@@ -98,11 +102,13 @@ function Banner() {
     deny: own?.deny ?? t("marketing.banner.deny"),
   };
   function choose(choice: "granted" | "denied") {
-    track(choice === "granted" ? "consent_granted" : "consent_denied");
+    // Where it was chosen (D-175): the app's banner.
+    track(choice === "granted" ? "consent_granted" : "consent_denied", { step: CONSENT_WHERE.banner });
     setMarketingChoice(choice);
     // Signed in already (askAt "after_signup"): the account records it now, not at the next sign-in.
     if (signedIn) void syncMarketingConsent(me.data?.marketingConsent ?? false);
   }
+  if (consent.siteAskMode === "card") return <CardAsk copy={copy} onChoose={choose} />;
   return (
     <View role="region" aria-label={copy.title} className="gap-3 border-t border-border bg-card p-4">
       <View className="flex-row items-start justify-between gap-3">
@@ -134,6 +140,59 @@ function Banner() {
         >
           <Text>{copy.allow}</Text>
         </Button>
+      </View>
+    </View>
+  );
+}
+
+/**
+ * The "card" look (D-175): the product's picture, the title in bold, the body with the Kebijakan
+ * link, and two equal buttons (same size, border and weight; one tap each, nothing pre-selected).
+ * Below the screens like the plain banner, so it never covers content; no ✕: it stays until answered.
+ */
+function CardAsk({
+  copy,
+  onChoose,
+}: {
+  copy: { title: string; body: string; allow: string; deny: string };
+  onChoose: (choice: "granted" | "denied") => void;
+}) {
+  const { t } = useI18n();
+  const Art = slots.consentBannerArt;
+  const allowFill = consent.allowStyle === "primary" ? "bg-accent" : "bg-card";
+  return (
+    <View
+      role="region"
+      aria-label={copy.title}
+      testID="consent-card"
+      className="mx-3 mb-3.5 gap-3.5 rounded-[22px] border border-border bg-card p-4 shadow-lg"
+    >
+      <View className="flex-row items-start gap-3">
+        {Art ? <Art /> : null}
+        <View className="flex-1 gap-1">
+          <Text className="text-[17px] font-bold leading-snug text-foreground">{copy.title}</Text>
+          <Text className="text-sm text-muted-foreground">
+            {copy.body} <DocLink href={legalUrls.privacy} label={t("marketing.banner.policy")} />
+          </Text>
+        </View>
+      </View>
+      <View className="flex-row gap-2.5">
+        <Pressable
+          role="button"
+          testID="consent-deny"
+          className="h-[50px] flex-1 items-center justify-center rounded-[14px] border-2 border-foreground bg-card"
+          onPress={() => onChoose("denied")}
+        >
+          <Text className="font-bold text-foreground">{copy.deny}</Text>
+        </Pressable>
+        <Pressable
+          role="button"
+          testID="consent-allow"
+          className={`h-[50px] flex-1 items-center justify-center rounded-[14px] border-2 border-foreground ${allowFill}`}
+          onPress={() => onChoose("granted")}
+        >
+          <Text className="font-bold text-foreground">{`✓ ${copy.allow}`}</Text>
+        </Pressable>
       </View>
     </View>
   );

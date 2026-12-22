@@ -222,6 +222,11 @@ export type CoreSlots = {
   signInHeader?: ComponentType<HeaderSlotProps & { productName: string; stage: "email" | "sent" }>;
   /** /consent and the pre-signup consent gate. The checkboxes and button stay core's. */
   consentHeader?: ComponentType<HeaderSlotProps & { where: "account" | "anonymous" }>;
+  /**
+   * The picture on the "card" marketing ask (D-175, `marketing.consent.siteAskMode: "card"`), about
+   * 46 px, left of the words (e.g. the product's mascot). Display only; the buttons stay core's.
+   */
+  consentBannerArt?: ComponentType;
   pricingIntro?: ComponentType<HeaderSlotProps>;
   /**
    * Under the plan cards on /pricing (D-098): e.g. a short FAQ, which above the plans would push the
