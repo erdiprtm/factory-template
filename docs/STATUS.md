@@ -4,6 +4,10 @@ Progress log, newest entry on top.
 
 ---
 
+## 2026-12-23: A plan can end no earlier than a date: `accessUntil` (D-176)
+
+- A payment grants until the later of the plan's months and `accessUntil` (e.g. the exam's last day). Optional; plans without it are unchanged.
+
 ## 2026-12-22: Consent "card" ask; where each choice was made (D-175)
 - `siteAskMode: "card"` + optional `consent.image`: a floating card (picture, bold title, body + policy link, two equal 50 px buttons), slides up after 1.5 s or the first scroll, gets out of a `[data-consent-clear]` CTA's way; the app banner draws the same card (`consentBannerArt` slot). Consent events carry `step` = `CONSENT_WHERE` (bar 1, flow 2, banner 3); /admin's "Izin iklan" card splits the latest choices by where.
 

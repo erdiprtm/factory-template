@@ -35,6 +35,19 @@ const planSchema = z
     /** Free months on top of `months` (D-116): access lasts months + bonusMonths. */
     bonusMonths: z.int().min(0).max(24).default(0),
     /**
+     * Access never ends before this instant (D-176): a payment grants until the later of its months
+     * and this, e.g. the last day of the exam a "until the exam" plan is for. An ISO time with its
+     * offset, e.g. "2027-02-21T23:59:59+07:00". Only the length changes: the price and the label don't.
+     */
+    accessUntil: z
+      .string()
+      .regex(
+        /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?[+-]\d{2}:\d{2}$/,
+        'an ISO time with offset, e.g. "2027-02-21T23:59:59+07:00"',
+      )
+      .refine((s) => !Number.isNaN(Date.parse(s)), "not a real date")
+      .optional(),
+    /**
      * A lower price for this plan (D-116), charged only while pricing.founderPrice is true and
      * (D-152) fewer than `limit` buyers paid it and/or it is before `endsAt`. `endsAt`: an ISO time
      * with its offset, e.g. "2027-01-31T23:59:59+07:00" (WIB); the server compares it, so the

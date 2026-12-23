@@ -68,6 +68,16 @@ describe("purchase extends, never overlaps", () => {
     expect(e.expiresAt.toISOString()).toBe("2027-04-18T00:00:00.000Z");
   });
 
+  it("a plan's accessUntil is the earliest end (D-176)", async () => {
+    const until = t("2027-06-30T16:59:59Z");
+    const e = await grantFromPayment(
+      db,
+      { userId: user, paymentId: await paidPayment(user), planId: "6m", months: 3, atLeastUntil: until },
+      NOW,
+    );
+    expect(e.expiresAt).toEqual(until);
+  });
+
   it("renewal after expiry starts now", async () => {
     await grantTrial(db, user, 7, NOW);
     const later = t("2027-01-01T00:00:00Z");

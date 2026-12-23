@@ -12,6 +12,8 @@ export type Plan = {
   priceIdr: number;
   /** Extra months granted on top of `months`, free (D-116). */
   bonusMonths?: number;
+  /** Access never ends before this ISO instant (D-176): the later of the months and this. */
+  accessUntil?: string;
   /**
    * A lower price when the product turns it on (D-116): for the first `limit` paid buyers and/or
    * until `endsAt` (an ISO time with offset, D-152).
@@ -350,7 +352,14 @@ export async function settlePayment(
   const settled = { ...payment, userId: owner };
   const entitlement = await grantFromPayment(
     db,
-    { userId: owner, paymentId: payment.id, planId: plan.id, months: grantMonths(plan), source: opts.source },
+    {
+      userId: owner,
+      paymentId: payment.id,
+      planId: plan.id,
+      months: grantMonths(plan),
+      atLeastUntil: plan.accessUntil ? new Date(plan.accessUntil) : undefined,
+      source: opts.source,
+    },
     now,
   );
   const providerRef = opts.providerRef ?? payment.providerRef;

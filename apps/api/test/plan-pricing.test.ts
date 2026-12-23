@@ -64,6 +64,14 @@ describe("grant length (D-116)", () => {
     if (outcome.kind === "processed")
       expect(outcome.entitlement?.expiresAt.toISOString()).toBe("2028-01-01T00:00:00.000Z");
   });
+
+  it("accessUntil (D-176): a payment grants until the later of its months and that instant", async () => {
+    const until = "2027-06-30T23:59:59+07:00";
+    const plan: Plan = { id: `u-${tag}`, label: "Sampai SKD", months: 3, priceIdr: 79000, accessUntil: until };
+    const { outcome } = await buy(plan, false);
+    expect(outcome.kind).toBe("processed");
+    if (outcome.kind === "processed") expect(outcome.entitlement?.expiresAt).toEqual(new Date(until));
+  });
 });
 
 describe("founder price (D-116)", () => {

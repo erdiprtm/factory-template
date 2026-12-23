@@ -3179,3 +3179,11 @@ Myna Fit's `pnpm verify` failed twice for reasons that weren't bugs, on a laptop
   - Where: `consent_granted`/`consent_denied` carry `step` = `CONSENT_WHERE` from `@factory/core/analytics` (bar 1 = site ask, flow 2 = a product's own in-flow ask, banner 3 = the app banner). It reuses the `funnel_events.step` column: no migration. `computeConsent` adds `byWhere` (each device's latest choice and where it was made); /admin's "Izin iklan" card shows it in one line. Older events without a step count as "other".
 - **Wording.** D-107 still holds: the product's words say what is turned on and why, a policy link, two equal one-tap buttons, nothing pre-chosen.
 
+## D-176: A plan's access can end no earlier than a date (2026-12-23)
+
+- **Why (found in lolostes, cpns-app).** "Sampai SKD" was sold as 3 months from payment. Someone buying late would lose access before the exam the plan is named for, so the copy "Akses sampai SKD" was only true for early buyers.
+- **Decision.** The optional plan field `accessUntil` takes an ISO time with its offset, e.g. "2027-02-21T23:59:59+07:00". A payment then grants until the later of its months (+ bonus) and that instant: `nextPeriod`'s `atLeastUntil`, passed by `settlePayment` through `grantFromPayment`.
+  - "Extends, never overlaps" still holds: the period starts at the later of now and the current expiry. Only its end can move later.
+  - Price and label don't change. Store purchases (RevenueCat) keep the store's own period.
+- **Config.** Written once in product.config, next to the plan; never a date in logic.
+
