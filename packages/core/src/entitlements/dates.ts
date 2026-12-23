@@ -20,14 +20,17 @@ export function addDays(date: Date, days: number): Date {
 
 /**
  * Purchase extends, never overlaps (Section 5): a new period starts at the later of now and the
- * latest current expiry, so buying early never loses days.
+ * latest current expiry, so buying early never loses days. `atLeastUntil` (a plan's accessUntil,
+ * D-176): the period never ends before it.
  */
 export function nextPeriod(
   now: Date,
   latestExpiresAt: Date | null,
   length: { months: number } | { days: number },
+  atLeastUntil?: Date,
 ): { startsAt: Date; expiresAt: Date } {
   const startsAt = latestExpiresAt && latestExpiresAt > now ? latestExpiresAt : now;
-  const expiresAt = "months" in length ? addMonths(startsAt, length.months) : addDays(startsAt, length.days);
+  const byLength = "months" in length ? addMonths(startsAt, length.months) : addDays(startsAt, length.days);
+  const expiresAt = atLeastUntil && atLeastUntil > byLength ? new Date(atLeastUntil.getTime()) : byLength;
   return { startsAt, expiresAt };
 }

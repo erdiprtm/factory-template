@@ -27,6 +27,14 @@ describe("defineProduct", () => {
     expect(() => defineProduct({ ...base, experiments: { "Quiz Length": { variants: { a: 50, b: 50 } } } })).toThrow();
   });
 
+  it("plans: accessUntil is an ISO time with offset (D-176)", () => {
+    const plan = { id: "skd", label: "Sampai SKD", months: 3, priceIdr: 79000 };
+    const until = "2027-02-21T23:59:59+07:00";
+    expect(defineProduct({ ...base, plans: [{ ...plan, accessUntil: until }] }).plans[0]?.accessUntil).toBe(until);
+    expect(() => defineProduct({ ...base, plans: [{ ...plan, accessUntil: "21 Feb 2027" }] })).toThrow();
+    expect(() => defineProduct({ ...base, plans: [{ ...plan, accessUntil: "2027-02-21T23:59:59" }] })).toThrow();
+  });
+
   it("plans: tier, bonus months and founder price (D-116)", () => {
     const plan = { id: "12m", label: "12 bulan", months: 12, priceIdr: 249000 };
     const parsed = defineProduct({ ...base, plans: [plan], pricing: undefined });

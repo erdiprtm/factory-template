@@ -30,6 +30,13 @@ describe("nextPeriod (extends, never overlaps)", () => {
     const p = nextPeriod(now, d("2026-09-01T00:00:00Z"), { months: 6 });
     expect(p.startsAt).toEqual(now);
   });
+  it("never ends before atLeastUntil (D-176), and the months win when they run later", () => {
+    const skd = d("2027-02-21T16:59:59Z");
+    expect(nextPeriod(now, null, { months: 3 }, skd).expiresAt).toEqual(skd);
+    expect(nextPeriod(d("2027-01-15T00:00:00Z"), null, { months: 3 }, skd).expiresAt.toISOString()).toBe(
+      "2027-04-15T00:00:00.000Z",
+    );
+  });
   it("supports day-based periods (trial, admin grant)", () => {
     expect(nextPeriod(now, null, { days: 7 }).expiresAt.toISOString()).toBe("2026-10-18T00:00:00.000Z");
   });

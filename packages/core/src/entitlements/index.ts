@@ -75,6 +75,8 @@ export async function grantFromPayment(
     paymentId: string;
     planId: string;
     months: number;
+    /** The period never ends before this (a plan's accessUntil, D-176). */
+    atLeastUntil?: Date;
     /** Web checkout = "payment"; a store purchase via RevenueCat = "app_store" / "play_store" (D-120). */
     source?: "payment" | "app_store" | "play_store";
   },
@@ -82,7 +84,7 @@ export async function grantFromPayment(
 ): Promise<Entitlement> {
   const existing = await db.select().from(entitlements).where(eq(entitlements.paymentId, input.paymentId)).get();
   if (existing) return existing;
-  const period = nextPeriod(now, await latestExpiry(db, input.userId), { months: input.months });
+  const period = nextPeriod(now, await latestExpiry(db, input.userId), { months: input.months }, input.atLeastUntil);
   try {
     return await insertEntitlement(
       db,
