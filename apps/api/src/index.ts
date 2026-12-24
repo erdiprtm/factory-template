@@ -17,6 +17,7 @@ import {
   confirmPayment,
   currentPrice,
   handleWebhook,
+  ProviderBusyError,
   paymentCharge,
   paymentStatus,
   recentCheckoutCount,
@@ -523,6 +524,8 @@ const routes = app
     if (provider.needsMethod && (!method || !config.payments.methods.includes(method))) {
       return c.json({ error: "unknown_method" as const }, 400);
     }
+    // D-178: a provider that refused for now (a duplicate, a rate limit) is "busy", not broken.
+    const failed = { retryAfterSec: 0 };
     const started = await startCheckout(db(c.env), provider, {
       user: { id: user.id, name: user.name, email: user.email },
       plan,
@@ -534,10 +537,14 @@ const routes = app
       attribution: paymentAttribution(await attributionFor(db(c.env), user.id)),
     }).catch((err: unknown) => {
       // The payment row is marked failed; the buyer sees "try again".
+      if (err instanceof ProviderBusyError) failed.retryAfterSec = err.retryAfterSec;
       console.error("checkout failed", err instanceof Error ? err.message : err);
       return null;
     });
-    if (!started) return c.json({ error: "provider_error" as const }, 502);
+    if (!started)
+      return failed.retryAfterSec
+        ? c.json({ error: "provider_busy" as const, retryAfterSec: failed.retryAfterSec }, 429)
+        : c.json({ error: "provider_error" as const }, 502);
     const { paymentId, redirectUrl } = started;
     // D-128: a second checkout within 10 minutes often means the first was paid but not seen.
     // Exactly the second, so a third doesn't ping again.

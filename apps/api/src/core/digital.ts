@@ -12,6 +12,7 @@ import {
   downloadLinkToken,
   downloadsForEmail,
   guestId,
+  ProviderBusyError,
   purchaseKey,
   type SettleOutcome,
   startCheckout,
@@ -213,6 +214,8 @@ export const digitalRoutes = new Hono<{ Bindings: Bindings }>()
       : undefined;
     const origin = new URL(c.req.url).origin;
     const secret = downloadSecret(c.env);
+    // D-178: a provider that refused for now (a duplicate, a rate limit) is "busy", not broken.
+    const failed = { retryAfterSec: 0 };
     const started = await startCheckout(d, provider, {
       user: { id: buyer, name: "", email },
       // The amount is decided here, at checkout time (D-136): a sale's price until it ends.
@@ -222,10 +225,14 @@ export const digitalRoutes = new Hono<{ Bindings: Bindings }>()
       attribution,
       digital: { returnPath: async (paymentId) => thankYouPath(paymentId, await purchaseKey(secret, paymentId)) },
     }).catch((err: unknown) => {
+      if (err instanceof ProviderBusyError) failed.retryAfterSec = err.retryAfterSec;
       console.error("product checkout failed", err instanceof Error ? err.message : err);
       return null;
     });
-    if (!started) return c.json({ error: "provider_error" as const }, 502);
+    if (!started)
+      return failed.retryAfterSec
+        ? c.json({ error: "provider_busy" as const, retryAfterSec: failed.retryAfterSec }, 429)
+        : c.json({ error: "provider_error" as const }, 502);
     if (accept.includes("marketing") && marketingTrackingOn(c.env)) {
       const cookies = readFbCookies(c.req.header("cookie") ?? "");
       await saveCheckoutContext(d, started.paymentId, {

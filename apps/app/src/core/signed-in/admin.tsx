@@ -92,6 +92,11 @@ export function Admin() {
                 sub={formatDate(p.createdAt, locale)}
                 right={`${formatIdr(p.amountIdr)} · ${t(`account.status.${p.status}` as MessageKey)}`}
               />
+              {p.failReason ? (
+                <Text variant="muted" className="text-right text-xs" testID="admin-payment-fail-reason">
+                  {t("admin.failReason")} {p.failReason}
+                </Text>
+              ) : null}
               {p.status === "paid" ? (
                 <View className="flex-row flex-wrap justify-end gap-2">
                   <ReceiptButton paymentId={p.id} />

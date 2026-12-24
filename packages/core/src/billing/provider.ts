@@ -49,6 +49,21 @@ export type WebhookResult = {
 
 export type ProviderStatus = "paid" | "pending" | "failed" | "expired";
 
+/**
+ * The provider refused a new checkout for now (D-178): a duplicate of one made moments ago, or a
+ * rate limit (Mayar: 429 "Duplicate request detected. Please wait 1 minute", 409 "already exist").
+ * Routes answer `provider_busy` with `retryAfterSec`, so the buyer's screen can wait and retry.
+ */
+export class ProviderBusyError extends Error {
+  constructor(
+    message: string,
+    readonly retryAfterSec = 60,
+  ) {
+    super(message);
+    this.name = "ProviderBusyError";
+  }
+}
+
 export interface PaymentProvider {
   readonly name: string;
   createCheckout(input: CheckoutInput): Promise<{ redirectUrl: string; providerRef: string; charge?: Charge }>;

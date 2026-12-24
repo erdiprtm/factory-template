@@ -1,4 +1,5 @@
 import type { CheckoutInput, PaymentProvider, PaymentRef, ProviderStatus, WebhookResult } from "./provider";
+import { ProviderBusyError } from "./provider";
 
 // Mayar (mayar.id), D-150. Headless API V2 (V1 stopped on 1 Oct 2026). Read 2026-12-12:
 //   https://docs.mayar.id/api-reference-v2/introduction, …/migration-from-v1, …/reqpayment/create,
@@ -136,7 +137,12 @@ export class MayarProvider implements PaymentProvider {
     const data = out.json.data;
     if (out.json.statusCode !== 200 || !isId(data?.id) || typeof data?.link !== "string" || !data.link) {
       const why = out.json.messages ?? out.json.message ?? "-";
-      throw new Error(`Mayar checkout failed (HTTP ${out.http}, ${out.json.statusCode ?? "-"}: ${why})`);
+      const message = `Mayar checkout failed (HTTP ${out.http}, ${out.json.statusCode ?? "-"}: ${why})`;
+      // A duplicate of a request made moments ago, or "already exist" (D-178): retry in a minute.
+      const code = out.json.statusCode ?? out.http;
+      if (code === 429 || code === 409 || out.http === 429 || out.http === 409)
+        throw new ProviderBusyError(message, 60);
+      throw new Error(message);
     }
     return { redirectUrl: data.link, providerRef: data.id };
   }

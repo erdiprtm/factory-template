@@ -9,7 +9,22 @@ import { fbIds, marketingChoice } from "../marketing";
 
 export type GuestCheckoutResult =
   | { ok: true; paymentId: string; redirectUrl: string; amountIdr: number }
-  | { ok: false; error: "invalid_body" | "unknown_plan" | "payments_unavailable" | "provider_error" | "network" };
+  | {
+      ok: false;
+      error: "invalid_body" | "unknown_plan" | "payments_unavailable" | "provider_error" | "provider_busy" | "network";
+      /** With provider_busy (D-178): how long the provider asked to wait before trying again. */
+      retryAfterSec?: number;
+    };
+
+/**
+ * D-178: from a `provider_busy` answer, how long to wait before the one automatic retry (at most
+ * 90 s), or null when the answer isn't one.
+ */
+export function busyRetryMs(body: unknown): number | null {
+  if (!body || typeof body !== "object" || (body as { error?: unknown }).error !== "provider_busy") return null;
+  const sec = Number((body as { retryAfterSec?: unknown }).retryAfterSec);
+  return Math.min(90, Number.isFinite(sec) && sec > 0 ? sec : 60) * 1000;
+}
 
 /**
  * `next`: where to land once signed in, a path in this app ("/belajar"). Clicking pay records terms
@@ -42,5 +57,10 @@ export async function startGuestCheckout(input_: {
     | null;
   if (res.ok && body && "redirectUrl" in body) return { ok: true, ...body };
   const error = body && "error" in body ? body.error : "provider_error";
-  return { ok: false, error: error as Exclude<GuestCheckoutResult, { ok: true }>["error"] };
+  const wait = busyRetryMs(body);
+  return {
+    ok: false,
+    error: error as Exclude<GuestCheckoutResult, { ok: true }>["error"],
+    ...(wait !== null ? { retryAfterSec: wait / 1000 } : {}),
+  };
 }
