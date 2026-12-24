@@ -51,7 +51,10 @@ afterEach(() => {
 async function checkout(cookie: string): Promise<string> {
   const res = await post("/api/billing/checkout", cookie, { planId: firstPlan.id });
   expect(res.status).toBe(200);
-  return (await res.json<{ paymentId: string }>()).paymentId;
+  const { paymentId } = await res.json<{ paymentId: string }>();
+  // Each call a new checkout, as before D-178 (checkout-reuse.test.ts covers reopening).
+  await db.update(payments).set({ checkoutUrl: null }).where(eq(payments.id, paymentId));
+  return paymentId;
 }
 
 /** Moves a payment's clock back: created `minutes` ago, its next check slot free. */
