@@ -3187,3 +3187,8 @@ Myna Fit's `pnpm verify` failed twice for reasons that weren't bugs, on a laptop
   - Price and label don't change. Store purchases (RevenueCat) keep the store's own period.
 - **Config.** Written once in product.config, next to the plan; never a date in logic.
 
+## D-177: A site visit counts only once the page is seen (2026-12-24)
+- **Why (lolostes, 24 Dec).** Ads to the site's home: /admin counted 400 visitors for a campaign with 173 link clicks. The site sent `site_view`/`lp_view` (and the Pixel/OpenPanel page view) as soon as its script ran, and Instagram's and Facebook's in-app browsers load an ad's destination hidden. lolostes had found the same on its app page (cpns-app P-068) and fixed it there only.
+- **Decision.** `@factory/core/analytics/visible`'s `whenSeen` runs the page view once the document is visible (at once if it already is, on the first `visibilitychange` to visible otherwise, never for a page never shown). Base.astro sends the visit row, OpenPanel's event, the Pixel's event and `consent_shown` from it. A page that loaded hidden and was then opened sends its visit with `step` = `VISIT_LOADED_HIDDEN` (1), so a preload that became a real visit can still be told apart; no schema change. Clicks (`cta_tap`) are unchanged.
+- **Effect.** Visits drop toward the ad's landing page views; old rows stay as they are, so compare days from this release on.
+
