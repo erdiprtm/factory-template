@@ -196,6 +196,7 @@ const denyShort = consentCopy.deny.length <= 10 ? consentCopy.deny : "Tolak";
         type StandardEvent,
       } from "@factory/core/analytics";
       import { loadClarity, setClarityConsent } from "@factory/core/analytics/clarity";
+      import { VISIT_LOADED_HIDDEN, whenSeen } from "@factory/core/analytics/visible";
       import { parseTouch, resolveTouch, withTouch } from "@factory/core/attribution/touch";
       import {
         choiceToParam,
@@ -377,17 +378,25 @@ const denyShort = consentCopy.deny.length <= 10 ? consentCopy.deny : "Tolak";
       };
 
       const pageEvent = document.body.dataset.pageEvent ?? "site_view";
-      track(pageEvent);
-      // Every page but an ad lander is also a first-party visit (D-117), e.g. /harga's pricing_view
-      // page, so organic visitors count. D1 only: no OpenPanel duplicate, no Meta event.
-      if (pageEvent !== "lp_view" && pageEvent !== "site_view") funnel("site_view");
-      // Counted once per device (first-party, D-107); the app shares the key on one domain.
-      try {
-        if (asking && !window.localStorage.getItem("factory.consent.shown")) {
-          window.localStorage.setItem("factory.consent.shown", "1");
-          funnel("consent_shown");
-        }
-      } catch {}
+      // D-177: the page view (and the consent ask's "shown") count only once the page is seen: an
+      // in-app browser's preload of an ad's destination is no visit. A preload that is then opened
+      // carries step VISIT_LOADED_HIDDEN on its visit row.
+      whenSeen(document, (loadedHidden) => {
+        const step = loadedHidden ? VISIT_LOADED_HIDDEN : undefined;
+        analytics.track(pageEvent as StandardEvent);
+        pixelTrack(pageEvent); // no-op unless the Pixel loaded (consent)
+        funnel(pageEvent, pageEvent === "lp_view" || pageEvent === "site_view" ? step : undefined);
+        // Every page but an ad lander is also a first-party visit (D-117), e.g. /harga's pricing_view
+        // page, so organic visitors count. D1 only: no OpenPanel duplicate, no Meta event.
+        if (pageEvent !== "lp_view" && pageEvent !== "site_view") funnel("site_view", step);
+        // Counted once per device (first-party, D-107); the app shares the key on one domain.
+        try {
+          if (asking && !window.localStorage.getItem("factory.consent.shown")) {
+            window.localStorage.setItem("factory.consent.shown", "1");
+            funnel("consent_shown");
+          }
+        } catch {}
+      });
       for (const el of document.querySelectorAll("[data-event]")) {
         if (!(el instanceof HTMLElement)) continue;
         el.addEventListener("click", () =>

@@ -4,6 +4,10 @@ Progress log, newest entry on top.
 
 ---
 
+## 2026-12-24: A site visit counts only once the page is seen (D-177)
+
+- The site's page view, its first-party visit row and the consent ask's "shown" wait for `document.visibilityState` "visible". An in-app browser's hidden preload of an ad's destination is no visit; a preload that is opened later carries `step` 1 (`VISIT_LOADED_HIDDEN`).
+
 ## 2026-12-23: A plan can end no earlier than a date: `accessUntil` (D-176)
 
 - A payment grants until the later of the plan's months and `accessUntil` (e.g. the exam's last day). Optional; plans without it are unchanged.
