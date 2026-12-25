@@ -19,6 +19,7 @@ import { api } from "../api";
 import { formatIdr } from "../format";
 import { useI18n } from "../i18n";
 import { fbIds } from "../marketing";
+import { busyRetryMs } from "./guest-checkout";
 import { openCheckout } from "./open-checkout";
 import { showsWebPrices } from "./web-prices";
 
@@ -76,16 +77,23 @@ export function PlanCards() {
   if (!showsWebPrices(Platform.OS)) return null;
   const PlanSlot = slots.planCard;
 
-  async function buy(planId: string, method?: string) {
+  async function buy(planId: string, method?: string, retried = false) {
     if (ownCheckout && !method) {
       setMessage(null);
       return setPicking(planId);
     }
     setBusy(true);
-    setMessage(null);
-    track("checkout_start", { plan: planId });
+    if (!retried) setMessage(null);
+    if (!retried) track("checkout_start", { plan: planId });
     const res = await api.api.billing.checkout.$post({ json: { planId, method, ...fbIds() } });
     if (!res.ok) {
+      // D-178: the provider asks to wait (a duplicate of a moment ago): say so, retry once by itself.
+      const wait = res.status === 429 && !retried ? busyRetryMs(await res.json().catch(() => null)) : null;
+      if (wait !== null) {
+        setMessage(t("pricing.busy"));
+        setTimeout(() => void buy(planId, method, true), wait);
+        return;
+      }
       setBusy(false);
       return setMessage(t(res.status === 503 ? "pricing.unavailable" : "pricing.error"));
     }

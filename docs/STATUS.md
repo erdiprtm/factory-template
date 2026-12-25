@@ -4,6 +4,11 @@ Progress log, newest entry on top.
 
 ---
 
+## 2026-12-25: a second tap reopens the open checkout (D-178)
+
+- The same buyer tapping pay again within the hour gets their open checkout back, not a new one the provider may refuse as a duplicate.
+- A provider that refuses for now answers `provider_busy` with a wait; core's plan cards retry once by themselves. A failed checkout keeps the provider's reason, shown in /admin.
+
 ## 2026-12-24: A site visit counts only once the page is seen (D-177)
 
 - The site's page view, its first-party visit row and the consent ask's "shown" wait for `document.visibilityState` "visible". An in-app browser's hidden preload of an ad's destination is no visit; a preload that is opened later carries `step` 1 (`VISIT_LOADED_HIDDEN`).

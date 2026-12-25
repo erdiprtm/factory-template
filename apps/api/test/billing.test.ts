@@ -28,14 +28,19 @@ beforeEach(() => {
   user = { id, name: "Budi", email: `${id}@example.com` };
 });
 
-const checkout = (planId = "6m") =>
-  startCheckout(db, provider, {
+// Each call a new checkout, as before D-178: the stored page is cleared, so none is reopened
+// (checkout-reuse.test.ts covers reopening).
+const checkout = async (planId = "6m") => {
+  const started = await startCheckout(db, provider, {
     user,
     plan: plans.find((p) => p.id === planId) as (typeof plans)[number],
     methods: ["QRIS"],
     origin: "https://app.example",
     now: NOW,
   });
+  await db.update(payments).set({ checkoutUrl: null }).where(eq(payments.id, started.paymentId));
+  return started;
+};
 
 describe("checkout", () => {
   it("records a pending payment before redirecting to the provider", async () => {

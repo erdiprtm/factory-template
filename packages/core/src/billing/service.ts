@@ -1,5 +1,5 @@
 import { paymentCharges, payments, webhookEvents } from "@factory/db";
-import { and, countDistinct, eq, isNull, lt, lte, ne, or } from "drizzle-orm";
+import { and, countDistinct, desc, eq, gt, isNotNull, isNull, lt, lte, ne, or } from "drizzle-orm";
 import { type Db, type Entitlement, grantFromPayment } from "../entitlements";
 import { type Download, grantDownload, isGuestId } from "./digital";
 import { userIdForEmail } from "./guest-plan";
@@ -95,10 +95,54 @@ export async function currentPrice(
 export type Payment = typeof payments.$inferSelect;
 
 const PENDING_MINUTES = 60;
+/** D-178: an open checkout is reused only while at least this much of it is left to pay in. */
+export const REUSE_MIN_LEFT_MINUTES = 5;
+
+/**
+ * The buyer's open checkout for the same plan and amount (D-178), if one was made in the last
+ * hour and has time left: its hosted page is reopened instead of asking the provider again, which
+ * Mayar refuses within a minute ("Duplicate request detected"). Same buyer means the same guest
+ * email for a checkout without an account, else the same user. Never across plans or amounts,
+ * and never for our own checkout screen (no stored page).
+ */
+async function openCheckout(
+  db: Db,
+  provider: string,
+  input: { userId: string; buyerEmail: string | null; planId: string; amountIdr: number },
+  now: Date,
+): Promise<{ id: string; checkoutUrl: string } | null> {
+  const buyer = input.buyerEmail ? eq(payments.buyerEmail, input.buyerEmail) : eq(payments.userId, input.userId);
+  const row = await db
+    .select({ id: payments.id, checkoutUrl: payments.checkoutUrl })
+    .from(payments)
+    .where(
+      and(
+        buyer,
+        eq(payments.provider, provider),
+        eq(payments.planId, input.planId),
+        eq(payments.amountIdr, input.amountIdr),
+        eq(payments.status, "pending"),
+        isNotNull(payments.providerRef),
+        isNotNull(payments.checkoutUrl),
+        gt(payments.createdAt, new Date(now.getTime() - PENDING_MINUTES * 60_000)),
+        gt(payments.expiresAt, new Date(now.getTime() + REUSE_MIN_LEFT_MINUTES * 60_000)),
+      ),
+    )
+    .orderBy(desc(payments.createdAt))
+    .get();
+  return row?.checkoutUrl ? { id: row.id, checkoutUrl: row.checkoutUrl } : null;
+}
+
+/** D-178: why a checkout failed, kept on the payment for /admin. Short, and never the request. */
+export function checkoutFailure(err: unknown): string {
+  const message = err instanceof Error ? err.message : String(err);
+  return JSON.stringify({ error: message.slice(0, 500) });
+}
 
 /**
  * Step 1 of the flow: create a pending payment row, then ask the provider for a hosted checkout.
- * The row exists before the provider call, so every attempt is recorded even if the call fails.
+ * The row exists before the provider call, so every attempt is recorded even if the call fails
+ * (with the reason, D-178). The same buyer's open checkout for this plan is reopened instead (D-178).
  */
 export async function startCheckout(
   db: Db,
@@ -123,7 +167,7 @@ export async function startCheckout(
     digital?: { returnPath: (paymentId: string) => Promise<string> };
     now?: Date;
   },
-): Promise<{ paymentId: string; redirectUrl: string; amountIdr: number }> {
+): Promise<{ paymentId: string; redirectUrl: string; amountIdr: number; reused: boolean }> {
   const now = input.now ?? new Date();
   // The amount is decided here, from the config and the database: never from the browser.
   const { priceIdr: amountIdr } = await currentPrice(
@@ -136,6 +180,18 @@ export async function startCheckout(
     },
     now,
   );
+  const buyerEmail = input.digital ? input.user.email.toLowerCase() : null;
+  const open = await openCheckout(
+    db,
+    provider.name,
+    { userId: input.user.id, buyerEmail, planId: input.plan.id, amountIdr },
+    now,
+  );
+  if (open) {
+    // The return page needs this browser's proof again (a guest's token for this payment).
+    if (input.digital) await input.digital.returnPath(open.id);
+    return { paymentId: open.id, redirectUrl: open.checkoutUrl, amountIdr, reused: true };
+  }
   const paymentId = `pay_${crypto.randomUUID().replaceAll("-", "")}`;
   await db.insert(payments).values({
     id: paymentId,
@@ -149,7 +205,7 @@ export async function startCheckout(
     expiresAt: new Date(now.getTime() + PENDING_MINUTES * 60_000),
     paidAt: null,
     rawPayload: null,
-    buyerEmail: input.digital ? input.user.email.toLowerCase() : null,
+    buyerEmail,
     checkoutOrigin: input.digital ? input.origin : null,
     ...input.attribution,
   });
@@ -187,11 +243,14 @@ export async function startCheckout(
       });
       await db.update(payments).set({ providerRef, expiresAt }).where(eq(payments.id, paymentId));
     } else {
-      await db.update(payments).set({ providerRef }).where(eq(payments.id, paymentId));
+      await db.update(payments).set({ providerRef, checkoutUrl: redirectUrl }).where(eq(payments.id, paymentId));
     }
-    return { paymentId, redirectUrl, amountIdr };
+    return { paymentId, redirectUrl, amountIdr, reused: false };
   } catch (err) {
-    await db.update(payments).set({ status: "failed" }).where(eq(payments.id, paymentId));
+    await db
+      .update(payments)
+      .set({ status: "failed", rawPayload: checkoutFailure(err) })
+      .where(eq(payments.id, paymentId));
     throw err;
   }
 }

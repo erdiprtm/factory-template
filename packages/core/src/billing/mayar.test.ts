@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MAYAR_API, MayarProvider } from "./mayar";
 import { FakeMayarApi } from "./mayar-fake";
+import { ProviderBusyError } from "./provider";
 
 const PAYMENT_ID = `pay_${"ab12".repeat(8)}`;
 
@@ -45,6 +46,27 @@ describe("config", () => {
 });
 
 describe("createCheckout", () => {
+  it("throws ProviderBusyError for a duplicate (429) or an existing request (409), a plain error otherwise (D-178)", async () => {
+    const reply = (status: number, messages: string) =>
+      new MayarProvider({
+        apiKey: "k",
+        webhookToken: "x".repeat(40),
+        mode: "sandbox",
+        fetchImpl: async () => Response.json({ statusCode: status, messages }, { status }),
+      });
+    const dup = reply(429, "Duplicate request detected. Please wait 1 minute before trying again.");
+    const err = await dup.createCheckout(input).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ProviderBusyError);
+    expect((err as ProviderBusyError).retryAfterSec).toBe(60);
+    expect((err as Error).message).toMatch(/HTTP 429, 429: Duplicate request detected/);
+    await expect(reply(409, "already exist").createCheckout(input)).rejects.toBeInstanceOf(ProviderBusyError);
+    const plain = await reply(400, "Validation Error")
+      .createCheckout(input)
+      .catch((e: unknown) => e);
+    expect(plain).not.toBeInstanceOf(ProviderBusyError);
+    expect((plain as Error).message).toMatch(/Validation Error/);
+  });
+
   it("creates one payment request with the documented body and Bearer auth", async () => {
     const api = new FakeMayarApi();
     const { redirectUrl, providerRef } = await make(api).createCheckout(input);

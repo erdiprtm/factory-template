@@ -47,6 +47,9 @@ export const payments = sqliteTable(
     buyerEmail: text("buyer_email"),
     // Where the purchase started (its origin), for the emailed download link (D-130).
     checkoutOrigin: text("checkout_origin"),
+    // D-178: the provider's hosted page for this payment, so a second tap within the payment's
+    // life reopens it instead of asking the provider again (null for our own checkout screen).
+    checkoutUrl: text("checkout_url"),
   },
   (t) => [
     uniqueIndex("payments_provider_ref_unique").on(t.provider, t.providerRef),

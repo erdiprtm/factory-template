@@ -54,6 +54,17 @@ export async function adminStats(db: Db, now = new Date()) {
   return { users, activeUsers: latestByUser.size, activeBySource, revenueByMonth };
 }
 
+/** The reason startCheckout kept on a failed payment (D-178), or null for any other payload. */
+export function checkoutFailureReason(raw: string | null): string | null {
+  if (!raw) return null;
+  try {
+    const v = JSON.parse(raw) as { error?: unknown };
+    return typeof v?.error === "string" ? v.error.slice(0, 500) : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function recentPayments(db: Db, limit = 20) {
   const rows = await db
     .select({
@@ -66,13 +77,16 @@ export async function recentPayments(db: Db, limit = 20) {
       provider: payments.provider,
       createdAt: payments.createdAt,
       paidAt: payments.paidAt,
+      rawPayload: payments.rawPayload,
     })
     .from(payments)
     .leftJoin(user, eq(user.id, payments.userId))
     .orderBy(desc(payments.createdAt))
     .limit(limit);
-  return rows.map((r) => ({
+  return rows.map(({ rawPayload, ...r }) => ({
     ...r,
+    // D-178: why a checkout failed before the buyer reached the provider's page.
+    failReason: r.status === "failed" ? checkoutFailureReason(rawPayload) : null,
     // D-130: a purchase without an account shows its buyer's email.
     email: r.email ?? r.buyerEmail ?? "(akun dihapus)",
     createdAt: r.createdAt.toISOString(),

@@ -1,7 +1,14 @@
 import { forSale } from "@factory/config";
 import { config } from "@factory/config/product";
 import { saveAttribution } from "@factory/core/attribution";
-import { checkPaymentStatus, checkPurchaseKey, guestId, purchaseKey, startCheckout } from "@factory/core/billing";
+import {
+  checkPaymentStatus,
+  checkPurchaseKey,
+  guestId,
+  ProviderBusyError,
+  purchaseKey,
+  startCheckout,
+} from "@factory/core/billing";
 import { recordConsents } from "@factory/core/consents";
 import { cleanFbId, readFbCookies, saveCheckoutContext } from "@factory/core/meta";
 import { schema } from "@factory/db";
@@ -90,6 +97,8 @@ export const guestPlanRoutes = new Hono<{ Bindings: Bindings }>()
     const expiresAt = new Date(Date.now() + GUEST_CHECKOUT_HOURS * 3_600_000);
     const origin = new URL(c.req.url).origin;
     const secret = downloadSecret(c.env);
+    // D-178: a provider that refused for now (a duplicate, a rate limit) is "busy", not broken.
+    const failed = { retryAfterSec: 0 };
     const started = await startCheckout(d, provider, {
       user: { id: buyer, name: "", email },
       plan,
@@ -108,7 +117,9 @@ export const guestPlanRoutes = new Hono<{ Bindings: Bindings }>()
         : undefined,
       digital: {
         returnPath: async (paymentId) => {
-          // Stored before the provider is called: the browser's proof for this one payment.
+          // Stored before the provider is called: the browser's proof for this one payment. A
+          // reopened checkout (D-178) replaces the earlier proof: this browser is the one paying.
+          await d.delete(schema.verification).where(eq(schema.verification.identifier, guestTokenId(paymentId)));
           await d.insert(schema.verification).values({
             id: crypto.randomUUID(),
             identifier: guestTokenId(paymentId),
@@ -121,10 +132,14 @@ export const guestPlanRoutes = new Hono<{ Bindings: Bindings }>()
         },
       },
     }).catch((err: unknown) => {
+      if (err instanceof ProviderBusyError) failed.retryAfterSec = err.retryAfterSec;
       console.error("guest plan checkout failed", err instanceof Error ? err.message : err);
       return null;
     });
-    if (!started) return c.json({ error: "provider_error" as const }, 502);
+    if (!started)
+      return failed.retryAfterSec
+        ? c.json({ error: "provider_busy" as const, retryAfterSec: failed.retryAfterSec }, 429)
+        : c.json({ error: "provider_error" as const }, 502);
     const local = c.env.APP_ENV === "development" || c.env.APP_ENV === "test";
     setCookie(c, GUEST_CHECKOUT_COOKIE, token, {
       httpOnly: true,

@@ -15,7 +15,15 @@ export class FakeProvider implements PaymentProvider {
 
   constructor(private readonly secret = "fake-secret") {}
 
+  /** Tests set this to make the next createCheckout throw it, once (D-178: busy, broken). */
+  failNext?: Error;
+
   async createCheckout(input: CheckoutInput) {
+    if (this.failNext) {
+      const err = this.failNext;
+      this.failNext = undefined;
+      throw err;
+    }
     this.checkouts.push(input);
     this.statuses.set(input.paymentId, "pending");
     // Local dev "hosted payment page": apps/api serves /api/dev/fake-pay (development + localhost only).

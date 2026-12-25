@@ -60,6 +60,7 @@ export {
 } from "./piti";
 export { FakePitiApi } from "./piti-fake";
 export type { Charge, CheckoutInput, PaymentProvider, PaymentRef, ProviderStatus, WebhookResult } from "./provider";
+export { ProviderBusyError } from "./provider";
 export { type DueReminder, dueReminders, markReminderSent, type ReminderKind } from "./reminders";
 export {
   type CancelOutcome,
