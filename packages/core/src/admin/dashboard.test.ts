@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { biggestDrop } from "../economics/metrics";
-import { rangeWindow, trend } from "./dashboard";
+import { isTestTraffic, rangeWindow, trend } from "./dashboard";
 
 // D-113: the dashboard's pure parts.
 describe("rangeWindow", () => {
@@ -37,5 +37,14 @@ describe("biggestDrop", () => {
     expect(biggestDrop([step("lp_view", null), step("quiz_start", 0.6), step("purchase", 0.1)])).toBe("purchase");
     expect(biggestDrop([step("lp_view", null), step("quiz_start", null)])).toBeNull();
     expect(biggestDrop([step("lp_view", null), step("quiz_start", 1)])).toBeNull();
+  });
+});
+
+describe("isTestTraffic (D-179)", () => {
+  it("is a run tagged qa-… in utm_campaign or utm_content, nothing else", () => {
+    expect(isTestTraffic({ campaign: "qa-leak", content: "x" })).toBe(true);
+    expect(isTestTraffic({ campaign: "launch", content: "QA-p101-ios" })).toBe(true);
+    expect(isTestTraffic({ campaign: "launch", content: "hook-qa-1" })).toBe(false);
+    expect(isTestTraffic({ campaign: null, content: null })).toBe(false);
   });
 });

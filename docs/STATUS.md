@@ -4,6 +4,10 @@ Progress log, newest entry on top.
 
 ---
 
+## 2026-12-26: test runs stay out of the dashboard (D-179)
+
+- /admin's visitors, conversion and "Sumber pengunjung" leave out anything tagged `qa-…` (utm_campaign or utm_content), so test runs on a live site no longer show as an ad.
+
 ## 2026-12-25: a second tap reopens the open checkout (D-178)
 
 - The same buyer tapping pay again within the hour gets their open checkout back, not a new one the provider may refuse as a duplicate.
