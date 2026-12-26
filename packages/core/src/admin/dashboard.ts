@@ -59,6 +59,10 @@ function kpis(rows: Row[]) {
   };
 }
 
+/** D-179: a test run, tagged utm_campaign or utm_content "qa-…" (the convention for every test on a live site). */
+export const isTestTraffic = (r: { campaign?: string | null; content?: string | null }) =>
+  /^qa-/i.test(r.campaign ?? "") || /^qa-/i.test(r.content ?? "");
+
 /** Everything the dashboard's top shows for a range, from one indexed read of funnel events. */
 export async function loadDashboard(db: Db, range: DashboardRange, now = new Date()) {
   const w = rangeWindow(range, now);
@@ -71,6 +75,7 @@ export async function loadDashboard(db: Db, range: DashboardRange, now = new Dat
       at: funnelEvents.createdAt,
       source: funnelEvents.utmSource,
       campaign: funnelEvents.utmCampaign,
+      content: funnelEvents.utmContent,
     })
     .from(funnelEvents)
     .where(
@@ -80,14 +85,17 @@ export async function loadDashboard(db: Db, range: DashboardRange, now = new Dat
         lt(funnelEvents.createdAt, new Date(w.end)),
       ),
     );
-  const rows: Row[] = raw.map((r) => ({
-    event: r.event,
-    visitor: r.anonId ?? r.userId ?? "",
-    value: r.value ?? 0,
-    at: r.at.getTime(),
-    source: r.source,
-    campaign: r.campaign,
-  }));
+  // D-179: our own test runs (utm_campaign or utm_content "qa-…") never count as visitors or sources.
+  const rows: Row[] = raw
+    .filter((r) => !isTestTraffic(r))
+    .map((r) => ({
+      event: r.event,
+      visitor: r.anonId ?? r.userId ?? "",
+      value: r.value ?? 0,
+      at: r.at.getTime(),
+      source: r.source,
+      campaign: r.campaign,
+    }));
   const current = rows.filter((r) => r.at >= w.start);
   const previous = rows.filter((r) => r.at < w.start);
   const now_ = kpis(current);

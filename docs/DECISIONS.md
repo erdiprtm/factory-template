@@ -3198,3 +3198,6 @@ Myna Fit's `pnpm verify` failed twice for reasons that weren't bugs, on a laptop
 - **Busy.** A provider throws `ProviderBusyError` (core billing) when it refuses for now: Mayar's 429 or 409. The checkout routes then answer 429 `{ error: "provider_busy", retryAfterSec: 60 }` instead of 502 `provider_error`. Core's plan cards say so and retry once by themselves (`busyRetryMs`, at most 90 s); `startGuestCheckout` returns the code and wait for a product's own screen.
 - **Reason.** A failed checkout keeps `{ "error": "<provider message, 500 chars>" }` in `raw_payload`; /admin's recent payments show it next to the failed payment.
 
+## D-179: Test runs stay out of the dashboard's visitors and sources (2026-12-26)
+- **Why.** lolostes's "Sumber pengunjung" listed "meta / qa-leak" with 15 visitors: Playwright runs against the live site, tagged as every test is (`utm_campaign` / `utm_content` starting `qa-`). They inflated visitors and made a fake ad row.
+- **Decision.** `loadDashboard` drops funnel events whose utm_campaign or utm_content starts with `qa-` (case-insensitive, `isTestTraffic`) before any count: visitors, conversion, the series and the sources table. Real campaigns never start with `qa-`. Other views (funnel export, economics) are unchanged.

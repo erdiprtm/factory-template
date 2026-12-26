@@ -70,6 +70,21 @@ describe("loadDashboard", () => {
     expect(d.sources.find((s) => s.source === null && s.campaign === null)?.visitors).toBe(1);
   });
 
+  it("test runs (utm qa-…) are neither visitors nor a source (D-179)", async () => {
+    const now = new Date("2025-06-11T05:00:00Z");
+    const day = new Date("2025-06-11T03:00:00Z");
+    const seed = [
+      row("lp_view", "real1", day, { utmSource: "meta", utmCampaign: "c-real" }),
+      row("lp_view", "t1", day, { utmSource: "meta", utmCampaign: "qa-leak", utmContent: "qa-leak-ig" }),
+      row("lp_view", "t2", day, { utmSource: "meta", utmCampaign: "c-real", utmContent: "qa-p101-ios" }),
+    ];
+    await db.insert(funnelEvents).values(seed);
+    const d = await loadDashboard(db, "today", now);
+    expect(d.kpis.visitors.value).toBe(1);
+    expect(d.sources.map((s) => s.campaign)).toEqual(["c-real"]);
+    expect(d.sources[0]?.visitors).toBe(1);
+  });
+
   it("organic home views count as visitors next to lander views, once per device (D-117)", async () => {
     const now = new Date("2025-05-20T05:00:00Z");
     const day = new Date("2025-05-20T03:00:00Z");
