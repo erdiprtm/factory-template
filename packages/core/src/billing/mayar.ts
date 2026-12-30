@@ -33,8 +33,8 @@ export const MAYAR_API = { sandbox: "https://api.mayar.io/hl/v2", live: "https:/
 export const MAYAR_STATUS_FALLBACK_MS = 30_000;
 
 /** No answer to a create (D-180), and to the look-up of a lost one, within this long counts as none. */
-export const MAYAR_CREATE_TIMEOUT_MS = 10_000;
-export const MAYAR_FIND_TIMEOUT_MS = 4_000;
+export const MAYAR_CREATE_TIMEOUT_MS = 8_000;
+export const MAYAR_FIND_TIMEOUT_MS = 2_500;
 
 /**
  * Mayar's hosted page shows the channels switched on in the Mayar dashboard (Pengaturan → Metode
@@ -108,6 +108,7 @@ export class MayarProvider implements PaymentProvider {
   readonly name = "mayar";
   readonly statusFallbackMs = MAYAR_STATUS_FALLBACK_MS;
   readonly checkoutRetryAtMs = CHECKOUT_RETRY_AT_MS;
+  readonly findCheckoutMs = MAYAR_FIND_TIMEOUT_MS;
   private readonly fetchImpl: typeof fetch;
   private readonly base: string;
 
@@ -155,7 +156,7 @@ export class MayarProvider implements PaymentProvider {
       expiredAt: new Date(Date.now() + input.expiresInMinutes * 60_000).toISOString(),
       extraData: { paymentId: input.paymentId, planId: input.planId },
     };
-    const signal = AbortSignal.timeout(MAYAR_CREATE_TIMEOUT_MS);
+    const signal = AbortSignal.timeout(Math.min(MAYAR_CREATE_TIMEOUT_MS, input.timeoutMs ?? MAYAR_CREATE_TIMEOUT_MS));
     const create = (b: unknown) =>
       this.request<MayarCreated>("POST", "/payments/create", b, signal).catch((err: unknown) => {
         // The network failed or nothing came in time (D-180): Mayar may have made it all the same.

@@ -3,7 +3,13 @@ import { and, countDistinct, desc, eq, gt, isNotNull, isNull, lt, lte, ne, or } 
 import { type Db, type Entitlement, grantFromPayment } from "../entitlements";
 import { type Download, grantDownload, isGuestId } from "./digital";
 import { userIdForEmail } from "./guest-plan";
-import { type CheckoutInput, type PaymentProvider, type ProviderStatus, ProviderTemporaryError } from "./provider";
+import {
+  CHECKOUT_MAX_MS,
+  type CheckoutInput,
+  type PaymentProvider,
+  type ProviderStatus,
+  ProviderTemporaryError,
+} from "./provider";
 
 export type Plan = {
   id: string;
@@ -174,7 +180,8 @@ export type RetryClock = { now: () => number; sleep: (ms: number) => Promise<unk
  * D-180: asks the provider for one checkout, trying again on a passing fault at the provider's own
  * times. Always the same payment, one try at a time. After a try that may have worked with only the
  * answer lost, it first looks for that checkout and uses it, so there are never two. Anything else
- * (a refused request, "busy") ends it at once. `onRefused` hears of each refused try as it happens.
+ * (a refused request, "busy") ends it at once. A provider that hangs is cut off so that the last
+ * try and its look-up end within CHECKOUT_MAX_MS. `onRefused` hears of each refused try as it happens.
  */
 async function createCheckout(
   provider: PaymentProvider,
@@ -188,7 +195,8 @@ async function createCheckout(
   let maybeMade = false;
   for (;;) {
     try {
-      return { ...(await provider.createCheckout(input)), refused, atMs: elapsed() };
+      const timeoutMs = Math.max(1_000, CHECKOUT_MAX_MS - elapsed() - (provider.findCheckoutMs ?? 0));
+      return { ...(await provider.createCheckout({ ...input, timeoutMs })), refused, atMs: elapsed() };
     } catch (err) {
       const atMs = elapsed();
       refused.push({ atMs, error: reasonOf(err) });
@@ -210,7 +218,7 @@ async function createCheckout(
  * Step 1 of the flow: create a pending payment row, then ask the provider for a hosted checkout.
  * The row exists before the provider call, so every attempt is recorded even if the call fails
  * (with the reason, D-178). The same buyer's open checkout for this plan is reopened instead (D-178).
- * A passing fault at the provider is tried again for up to about 25 s (D-180), on the same row: it
+ * A passing fault at the provider is tried again for up to about 11 s (D-180), on the same row: it
  * reads "failed" with the reason until a try works, so a buyer who leaves meanwhile counts as failed.
  */
 export async function startCheckout(

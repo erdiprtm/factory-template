@@ -13,6 +13,8 @@ export type CheckoutInput = {
   failureUrl: string;
   callbackUrl: string;
   expiresInMinutes: number;
+  /** How long this call may take, when less than the provider's own limit (D-180). */
+  timeoutMs?: number;
   /** The one method the buyer picked in our own checkout (Pakasir, D-092). Hosted pages ignore it. */
   method?: string;
 };
@@ -81,17 +83,22 @@ export class ProviderTemporaryError extends Error {
 }
 
 /**
- * When the next tries start, in ms after the first one (D-180): quick at first, then up to 25 s,
- * since the only recoveries seen at Mayar took 20 and 26 s. Fixed starts, so slow answers skip a
- * try instead of stretching the wait: no try ever starts later than the last one here.
+ * When the next tries start, in ms after the first one (D-180). How fast Mayar recovers isn't known:
+ * the times kept on each payment (/admin) will tell. Much longer and a buyer refreshes or leaves.
+ * Fixed starts, so slow answers skip a try instead of stretching the wait.
  */
-export const CHECKOUT_RETRY_AT_MS = [1_000, 4_000, 11_000, 25_000] as const;
+export const CHECKOUT_RETRY_AT_MS = [1_000, 4_000, 11_000] as const;
+
+/** A provider that hangs: the whole tap, look-ups included, ends by about this long (D-180). */
+export const CHECKOUT_MAX_MS = 20_000;
 
 export interface PaymentProvider {
   readonly name: string;
   createCheckout(input: CheckoutInput): Promise<{ redirectUrl: string; providerRef: string; charge?: Charge }>;
   /** Set when a ProviderTemporaryError is worth trying again: when each next try starts (D-180). */
   readonly checkoutRetryAtMs?: readonly number[];
+  /** The longest a findCheckout takes, kept free at the end of a tap (D-180). */
+  readonly findCheckoutMs?: number;
   /** The checkout the provider already made for this payment, when its answer was lost (D-180). */
   findCheckout?(input: CheckoutInput): Promise<{ redirectUrl: string; providerRef: string } | null>;
   /** Verifies the signature. Returns null for a bad signature (the route answers 401). */

@@ -6,7 +6,7 @@ Progress log, newest entry on top.
 
 ## 2026-12-30: a passing fault at Mayar is tried again inside the buyer's one tap (D-180)
 
-- `startCheckout` tries a 401, 5xx or missing answer again for up to about 25 s, on one payment, and first looks for a checkout whose answer was lost. /admin shows how often the provider refused and when it worked. Tested with a fake Mayar only.
+- `startCheckout` tries a 401, 5xx or missing answer again 1, 4 and 11 s after the tap (at most 20 s in total), on one payment, and first looks for a checkout whose answer was lost. /admin shows how often the provider refused and when it worked. Tested with a fake Mayar only.
 
 ## 2026-12-26: test runs stay out of the dashboard (D-179)
 

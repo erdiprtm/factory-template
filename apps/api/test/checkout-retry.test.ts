@@ -3,9 +3,12 @@ import { forSale } from "@factory/config";
 import { config } from "@factory/config/product";
 import { recentPayments } from "@factory/core/admin";
 import {
+  CHECKOUT_MAX_MS,
   CHECKOUT_RETRY_AT_MS,
   FakeMayarApi,
   handleWebhook,
+  MAYAR_CREATE_TIMEOUT_MS,
+  MAYAR_FIND_TIMEOUT_MS,
   MayarProvider,
   ProviderBusyError,
   ProviderTemporaryError,
@@ -19,7 +22,7 @@ import { fakeProvider } from "../src/core/payments";
 import { call } from "./helpers";
 
 // D-180: a passing fault at the provider (401, 5xx, no answer) is tried again on the server, inside
-// the one request the buyer's tap made: one payment, never two checkouts, at most five tries.
+// the one request the buyer's tap made: one payment, never two checkouts, at most four tries.
 const db = drizzle(env.DB, { schema });
 const plan = { id: "3m", label: "3 bulan", months: 3, priceIdr: 49_000 };
 
@@ -103,9 +106,9 @@ describe("startCheckout tries a passing fault again (D-180)", () => {
   });
 
   it("a dropped connection counts too, also when it is the last try that was made", async () => {
-    api.failCreates.push(...[0, 1, 2, 3].map(() => ({ status: 0 })), { status: 0, made: true });
+    api.failCreates.push(...[0, 1, 2].map(() => ({ status: 0 })), { status: 0, made: true });
     const out = await checkout();
-    expect(creates()).toBe(5);
+    expect(creates()).toBe(4);
     expect(out.redirectUrl).toBe(api.requestFor(out.paymentId)?.link);
   });
 
@@ -127,30 +130,35 @@ describe("startCheckout tries a passing fault again (D-180)", () => {
     expect((await rows())[0]?.status).toBe("failed");
   });
 
-  it("every try refused: five in about 25 s, then one failed payment with its reason and count", async () => {
+  it("every try refused: four in about 11 s, then one failed payment with its reason and count", async () => {
     api.failCreates.push(...Array.from({ length: 9 }, () => ({ status: 401, messages: "Unauthorized" })));
     await expect(checkout()).rejects.toBeInstanceOf(ProviderTemporaryError);
-    expect(creates()).toBe(5);
-    expect(time).toBe(25_000);
+    expect(creates()).toBe(4);
+    expect(time).toBe(11_000);
     expect(await rows()).toHaveLength(1);
     expect((await shown())[0]).toMatchObject({
       status: "failed",
       failReason: "Mayar checkout failed (HTTP 401, 401: Unauthorized)",
-      refused: { count: 5, okAfterSec: null },
+      refused: { count: 4, okAfterSec: null },
     });
   });
 
-  it("slow answers skip tries instead of stretching the wait", async () => {
+  it("a Mayar that hangs: tries are skipped or cut short, and it all ends within 20 s", async () => {
     const real = provider.createCheckout.bind(provider);
     const starts: number[] = [];
     provider.createCheckout = async (input) => {
       starts.push(time);
-      time += 10_000; // each one runs into the time limit
+      time += Math.min(MAYAR_CREATE_TIMEOUT_MS, input.timeoutMs ?? Number.POSITIVE_INFINITY);
       return real(input);
+    };
+    provider.findCheckout = async () => {
+      time += MAYAR_FIND_TIMEOUT_MS;
+      return null;
     };
     api.failCreates.push(...Array.from({ length: 9 }, () => ({ status: 502 })));
     await expect(checkout()).rejects.toThrow(/HTTP 502/);
-    expect(starts).toEqual([0, 11_000, 25_000]);
+    expect(starts).toEqual([0, 11_000 + MAYAR_FIND_TIMEOUT_MS]);
+    expect(time).toBe(CHECKOUT_MAX_MS);
   });
 
   it.each([
