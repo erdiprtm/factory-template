@@ -1,5 +1,5 @@
 import type { CheckoutInput, PaymentProvider, PaymentRef, ProviderStatus, WebhookResult } from "./provider";
-import { ProviderBusyError } from "./provider";
+import { CHECKOUT_RETRY_AT_MS, ProviderBusyError, ProviderTemporaryError } from "./provider";
 
 // Mayar (mayar.id), D-150. Headless API V2 (V1 stopped on 1 Oct 2026). Read 2026-12-12:
 //   https://docs.mayar.id/api-reference-v2/introduction, …/migration-from-v1, …/reqpayment/create,
@@ -13,6 +13,9 @@ import { ProviderBusyError } from "./provider";
 //   refused with 400 "redirectUrl is not supported on payment requests…": then we send none.
 //   A repeat within a minute answers 429 "Duplicate request detected".
 // - GET /payments/{id} → data {id, amount, status: "unpaid" | "paid" | "closed" | …}.
+//   `linkUrl` is the page's full address (`link` is only its slug).
+// - GET /payments?status=unpaid&limit=50 → data [{id, amount, status, description, …}], newest first
+//   (read 2026-12-30). Our payment id is in the description, so a lost answer can be found again.
 // - Webhook: one URL per Mayar account (dashboard Integrasi → Webhook), JSON POST
 //   {event: "payment.received" | "payment.reminder" | …, data: {id, transactionId, transactionStatus,
 //   productId (= the payment request id), productType, amount, …}}. **Mayar signs nothing**, so the
@@ -28,6 +31,10 @@ export const MAYAR_API = { sandbox: "https://api.mayar.io/hl/v2", live: "https:/
  * account's single webhook URL points elsewhere.
  */
 export const MAYAR_STATUS_FALLBACK_MS = 30_000;
+
+/** No answer to a create (D-180), and to the look-up of a lost one, within this long counts as none. */
+export const MAYAR_CREATE_TIMEOUT_MS = 10_000;
+export const MAYAR_FIND_TIMEOUT_MS = 4_000;
 
 /**
  * Mayar's hosted page shows the channels switched on in the Mayar dashboard (Pengaturan → Metode
@@ -50,7 +57,14 @@ export type MayarConfig = {
 };
 
 type Envelope<T> = { statusCode?: number; messages?: string; message?: string; data?: T };
-type MayarPaymentRequest = { id?: string; amount?: number; status?: string; link?: string; linkUrl?: string };
+type MayarPaymentRequest = {
+  id?: string;
+  amount?: number;
+  status?: string;
+  link?: string;
+  linkUrl?: string;
+  description?: string | null;
+};
 type MayarCreated = { id?: string; transactionId?: string; link?: string };
 type MayarHook = {
   event?: string;
@@ -93,6 +107,7 @@ const isId = (v: unknown): v is string => typeof v === "string" && /^[0-9A-Za-z-
 export class MayarProvider implements PaymentProvider {
   readonly name = "mayar";
   readonly statusFallbackMs = MAYAR_STATUS_FALLBACK_MS;
+  readonly checkoutRetryAtMs = CHECKOUT_RETRY_AT_MS;
   private readonly fetchImpl: typeof fetch;
   private readonly base: string;
 
@@ -104,7 +119,12 @@ export class MayarProvider implements PaymentProvider {
     this.base = MAYAR_API[config.mode];
   }
 
-  private async request<T>(method: string, path: string, body?: unknown): Promise<{ http: number; json: Envelope<T> }> {
+  private async request<T>(
+    method: string,
+    path: string,
+    body?: unknown,
+    signal?: AbortSignal,
+  ): Promise<{ http: number; json: Envelope<T> }> {
     const res = await this.fetchImpl(`${this.base}${path}`, {
       method,
       headers: {
@@ -113,8 +133,14 @@ export class MayarProvider implements PaymentProvider {
         ...(body === undefined ? {} : { "Content-Type": "application/json" }),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
+      signal,
     });
-    return { http: res.status, json: (await res.json().catch(() => ({}))) as Envelope<T> };
+    const json = await res.json().catch((err: unknown) => {
+      // Cut off while reading: no answer, not an empty one.
+      if (signal?.aborted) throw err;
+      return {};
+    });
+    return { http: res.status, json: json as Envelope<T> };
   }
 
   async createCheckout(input: CheckoutInput): Promise<{ redirectUrl: string; providerRef: string }> {
@@ -129,11 +155,18 @@ export class MayarProvider implements PaymentProvider {
       expiredAt: new Date(Date.now() + input.expiresInMinutes * 60_000).toISOString(),
       extraData: { paymentId: input.paymentId, planId: input.planId },
     };
-    let out = await this.request<MayarCreated>("POST", "/payments/create", { ...body, redirectUrl: input.successUrl });
+    const signal = AbortSignal.timeout(MAYAR_CREATE_TIMEOUT_MS);
+    const create = (b: unknown) =>
+      this.request<MayarCreated>("POST", "/payments/create", b, signal).catch((err: unknown) => {
+        // The network failed or nothing came in time (D-180): Mayar may have made it all the same.
+        const why = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
+        throw new ProviderTemporaryError(`Mayar checkout failed (no answer, ${why})`, true);
+      });
+    let out = await create({ ...body, redirectUrl: input.successUrl });
     // Documented: a payment request that can't keep redirectUrl is refused loudly. Then the buyer
     // comes back by hand, and the status fallback still settles the payment.
     const refusedRedirect = out.json.statusCode === 400 && /redirectUrl/i.test(out.json.messages ?? "");
-    if (refusedRedirect) out = await this.request<MayarCreated>("POST", "/payments/create", body);
+    if (refusedRedirect) out = await create(body);
     const data = out.json.data;
     if (out.json.statusCode !== 200 || !isId(data?.id) || typeof data?.link !== "string" || !data.link) {
       const why = out.json.messages ?? out.json.message ?? "-";
@@ -142,9 +175,35 @@ export class MayarProvider implements PaymentProvider {
       const code = out.json.statusCode ?? out.http;
       if (code === 429 || code === 409 || out.http === 429 || out.http === 409)
         throw new ProviderBusyError(message, 60);
+      // Passing faults (D-180). A 401 is refused before anything is made; a 5xx may come after.
+      if (code === 401 || code >= 500) throw new ProviderTemporaryError(message, code !== 401);
       throw new Error(message);
     }
     return { redirectUrl: data.link, providerRef: data.id };
+  }
+
+  /**
+   * D-180: after a lost answer, the unpaid payment request Mayar made for this payment, or null. Its
+   * description carries our payment id; the detail call gives the page's full address.
+   */
+  async findCheckout(input: CheckoutInput): Promise<{ redirectUrl: string; providerRef: string } | null> {
+    const signal = AbortSignal.timeout(MAYAR_FIND_TIMEOUT_MS);
+    const list = await this.request<MayarPaymentRequest[]>(
+      "GET",
+      "/payments?status=unpaid&limit=50",
+      undefined,
+      signal,
+    );
+    if (list.json.statusCode !== 200 || !Array.isArray(list.json.data)) return null;
+    const mine = list.json.data.find(
+      (p) => isId(p?.id) && p.amount === input.amountIdr && (p.description ?? "").includes(input.paymentId),
+    );
+    if (!mine?.id) return null;
+    const path = `/payments/${encodeURIComponent(mine.id)}`;
+    const { json } = await this.request<MayarPaymentRequest>("GET", path, undefined, signal);
+    const url = json.data?.linkUrl;
+    if (json.statusCode !== 200 || json.data?.id !== mine.id || !url?.startsWith("https://")) return null;
+    return { redirectUrl: url, providerRef: mine.id };
   }
 
   /**

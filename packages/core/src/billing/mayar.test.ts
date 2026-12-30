@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MAYAR_API, MayarProvider } from "./mayar";
 import { FakeMayarApi } from "./mayar-fake";
-import { ProviderBusyError } from "./provider";
+import { ProviderBusyError, ProviderTemporaryError } from "./provider";
 
 const PAYMENT_ID = `pay_${"ab12".repeat(8)}`;
 
@@ -125,6 +125,56 @@ describe("createCheckout", () => {
       fetchImpl: async () => Response.json({ statusCode: 429, messages: "Duplicate request detected" }),
     });
     await expect(provider.createCheckout(input)).rejects.toThrow(/429: Duplicate/);
+  });
+});
+
+describe("passing faults (D-180)", () => {
+  const failing = (fetchImpl: typeof fetch) =>
+    new MayarProvider({ apiKey: "k", webhookToken: "x".repeat(40), mode: "sandbox", fetchImpl })
+      .createCheckout(input)
+      .catch((e: unknown) => e);
+
+  it("401, 5xx and no answer are temporary; only the last two may have made it", async () => {
+    const unauthorized = await failing(async () =>
+      Response.json({ statusCode: 401, messages: "Unauthorized" }, { status: 401 }),
+    );
+    expect(unauthorized).toBeInstanceOf(ProviderTemporaryError);
+    expect((unauthorized as ProviderTemporaryError).maybeMade).toBe(false);
+    const badGateway = await failing(async () => new Response("<html>", { status: 502 }));
+    expect(badGateway).toBeInstanceOf(ProviderTemporaryError);
+    expect((badGateway as ProviderTemporaryError).maybeMade).toBe(true);
+    expect((badGateway as Error).message).toBe("Mayar checkout failed (HTTP 502, -: -)");
+    const dropped = await failing(async () => {
+      throw new TypeError("Network connection lost.");
+    });
+    expect(dropped).toBeInstanceOf(ProviderTemporaryError);
+    expect((dropped as ProviderTemporaryError).maybeMade).toBe(true);
+    const refused = await failing(async () =>
+      Response.json({ statusCode: 400, messages: "Validation Error" }, { status: 400 }),
+    );
+    expect(refused).not.toBeInstanceOf(ProviderTemporaryError);
+  });
+
+  it("gives every create a time limit", async () => {
+    let signal: AbortSignal | null | undefined;
+    await failing(async (_url, init) => {
+      signal = init?.signal;
+      return new Response("", { status: 500 });
+    });
+    expect(signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it("finds the request made for this payment only: same id in the description, same amount, unpaid", async () => {
+    const api = new FakeMayarApi();
+    const provider = make(api);
+    expect(await provider.findCheckout(input)).toBeNull();
+    await provider.createCheckout({ ...input, paymentId: "pay_other" });
+    expect(await provider.findCheckout(input)).toBeNull();
+    const made = await provider.createCheckout(input);
+    expect(await provider.findCheckout(input)).toEqual(made);
+    expect(await provider.findCheckout({ ...input, amountIdr: input.amountIdr + 1 })).toBeNull();
+    api.pay(PAYMENT_ID);
+    expect(await provider.findCheckout(input)).toBeNull();
   });
 });
 

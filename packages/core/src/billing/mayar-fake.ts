@@ -12,6 +12,7 @@ type FakePaymentRequest = {
   status: "unpaid" | "paid" | "closed";
   link: string;
   redirectUrl: string | null;
+  description: string | null;
   extraData: Record<string, unknown> | null;
 };
 
@@ -22,6 +23,11 @@ export class FakeMayarApi {
   readonly requests = new Map<string, FakePaymentRequest>();
   /** Set to make /payments/create refuse redirectUrl, as Mayar documents it may. */
   refuseRedirect = false;
+  /**
+   * D-180: how the next /payments/create calls fail, in order. `made`: Mayar created the payment
+   * request and only the answer was lost. Status 0 is a dropped connection.
+   */
+  readonly failCreates: { status: number; messages?: string; made?: boolean }[] = [];
 
   constructor(
     readonly apiKey = "mayar_fake_key",
@@ -47,6 +53,15 @@ export class FakeMayarApi {
       if (typeof b.name !== "string" || !Number.isInteger(b.amount)) return answer(400, "Validation Error");
       if (b.redirectUrl !== undefined && this.refuseRedirect)
         return answer(400, "redirectUrl is not supported on payment requests and was not saved");
+      const fail = this.failCreates.shift();
+      const lost = () => {
+        if (fail?.status === 0) throw new TypeError("Network connection lost.");
+        // Mayar's gateway answers a 502 without its envelope; its own refusals carry one.
+        return fail?.messages
+          ? answer(fail.status, fail.messages)
+          : new Response("<html>Bad Gateway</html>", { status: fail?.status });
+      };
+      if (fail && !fail.made) return lost();
       const id = uuid();
       const slug = id.replaceAll("-", "").slice(0, 11);
       const pr: FakePaymentRequest = {
@@ -57,15 +72,34 @@ export class FakeMayarApi {
         status: "unpaid",
         link: `https://lolostes.myr.id/pl/${slug}`,
         redirectUrl: typeof b.redirectUrl === "string" ? b.redirectUrl : null,
+        description: typeof b.description === "string" ? b.description : null,
         extraData: (b.extraData as Record<string, unknown>) ?? null,
       };
       this.requests.set(id, pr);
+      if (fail) return lost();
       return answer(200, "success", {
         id,
         transactionId: pr.transactionId,
         link: pr.link,
         redirectUrl: pr.redirectUrl,
       });
+    }
+    if (path === "/payments" && req.method === "GET") {
+      const status = url.searchParams.get("status");
+      const rows = [...this.requests.values()].reverse().filter((p) => !status || p.status === status);
+      return answer(
+        200,
+        "success",
+        rows.slice(0, Number(url.searchParams.get("limit") ?? 10)).map((p) => ({
+          id: p.id,
+          amount: p.amount,
+          description: p.description,
+          link: p.link.split("/").at(-1),
+          type: "payment_request",
+          status: p.status,
+          name: p.name,
+        })),
+      );
     }
     const detail = /^\/payments\/([^/]+)$/.exec(path);
     if (detail && req.method === "GET") {

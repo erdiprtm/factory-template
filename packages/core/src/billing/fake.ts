@@ -1,4 +1,11 @@
-import type { CheckoutInput, PaymentProvider, ProviderStatus, WebhookResult } from "./provider";
+import {
+  CHECKOUT_RETRY_AT_MS,
+  type CheckoutInput,
+  type PaymentProvider,
+  type ProviderStatus,
+  ProviderTemporaryError,
+  type WebhookResult,
+} from "./provider";
 
 /**
  * In-memory provider for tests and local dev without sandbox credentials. Webhooks are signed
@@ -17,12 +24,22 @@ export class FakeProvider implements PaymentProvider {
 
   /** Tests set this to make the next createCheckout throw it, once (D-178: busy, broken). */
   failNext?: Error;
+  /** D-180: tests shorten this. */
+  checkoutRetryAtMs: readonly number[] = CHECKOUT_RETRY_AT_MS;
+  private readonly refusals = new Map<string, number>();
 
   async createCheckout(input: CheckoutInput) {
     if (this.failNext) {
       const err = this.failNext;
       this.failNext = undefined;
       throw err;
+    }
+    // D-180, for E2E: "tolak2-…@example.com" is refused twice, as Mayar does, then gets its page.
+    const refuse = Number(/^tolak(\d)-[^@]*@example\.com$/.exec(input.customer.email)?.[1] ?? 0);
+    const refused = this.refusals.get(input.customer.email) ?? 0;
+    if (refused < refuse) {
+      this.refusals.set(input.customer.email, refused + 1);
+      throw new ProviderTemporaryError("Fake checkout failed (HTTP 401, 401: Unauthorized)", false);
     }
     this.checkouts.push(input);
     this.statuses.set(input.paymentId, "pending");

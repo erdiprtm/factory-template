@@ -64,9 +64,36 @@ export class ProviderBusyError extends Error {
   }
 }
 
+/**
+ * The provider failed in a way that usually passes by itself (D-180): a 5xx, no answer in time, or
+ * Mayar's now-and-then 401 for a key that works seconds later. startCheckout tries again for a
+ * provider with `checkoutRetryAtMs`. `maybeMade`: the checkout may exist there with only the answer
+ * lost, so startCheckout looks for it (`findCheckout`) before asking for another.
+ */
+export class ProviderTemporaryError extends Error {
+  constructor(
+    message: string,
+    readonly maybeMade: boolean,
+  ) {
+    super(message);
+    this.name = "ProviderTemporaryError";
+  }
+}
+
+/**
+ * When the next tries start, in ms after the first one (D-180): quick at first, then up to 25 s,
+ * since the only recoveries seen at Mayar took 20 and 26 s. Fixed starts, so slow answers skip a
+ * try instead of stretching the wait: no try ever starts later than the last one here.
+ */
+export const CHECKOUT_RETRY_AT_MS = [1_000, 4_000, 11_000, 25_000] as const;
+
 export interface PaymentProvider {
   readonly name: string;
   createCheckout(input: CheckoutInput): Promise<{ redirectUrl: string; providerRef: string; charge?: Charge }>;
+  /** Set when a ProviderTemporaryError is worth trying again: when each next try starts (D-180). */
+  readonly checkoutRetryAtMs?: readonly number[];
+  /** The checkout the provider already made for this payment, when its answer was lost (D-180). */
+  findCheckout?(input: CheckoutInput): Promise<{ redirectUrl: string; providerRef: string } | null>;
   /** Verifies the signature. Returns null for a bad signature (the route answers 401). */
   verifyWebhook(request: Request): Promise<WebhookResult | null>;
   /** Asks the provider directly; never grant access on the webhook body alone. */
