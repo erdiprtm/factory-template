@@ -195,6 +195,7 @@ export const en: Messages = {
   "admin.revenue": "Revenue by month",
   "admin.noRevenue": "No revenue yet.",
   "admin.failReason": "Why it failed:",
+  "admin.refused": "Worked after {s} seconds, refused {n}× first:",
   "admin.payments": "Recent payments",
   "admin.webhooks": "Webhook log",
   "admin.telegram": "Telegram bot",

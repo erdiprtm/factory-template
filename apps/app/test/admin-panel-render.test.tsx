@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 // D-100: a product's own /admin section (e.g. scan feedback) shows to admins only, under the unit
 // economics. Its data comes from the product's own requireAdmin-guarded route, not tested here.
-const mock = vi.hoisted(() => ({ isAdmin: true, deleted: [] as unknown[] }));
+const mock = vi.hoisted(() => ({ isAdmin: true, deleted: [] as unknown[], payments: [] as unknown[] }));
 vi.mock("../src/features/slots", () => ({
   slots: { adminPanel: ({ locale }: { locale: string }) => <p data-testid="panel">{`panel:${locale}`}</p> },
 }));
@@ -26,7 +26,7 @@ vi.mock("../src/core/api", () => ({
             revenueByMonth: [],
           }),
         },
-        payments: { $get: ok({ payments: [] }) },
+        payments: { $get: async () => ({ ok: true, json: async () => ({ payments: mock.payments }) }) },
         webhooks: { $get: ok({ events: [] }) },
         grant: { $post: ok({ ok: true }) },
         "delete-user": {
@@ -84,5 +84,36 @@ describe("/admin delete a user (D-110)", () => {
     await waitFor(() =>
       expect(mock.deleted).toEqual([{ json: { email: "budi@example.com", confirm: "Budi@example.com" } }]),
     );
+  });
+});
+
+describe("/admin payments: what the provider refused (D-180)", () => {
+  const row = {
+    id: "pay_1",
+    email: "rina@example.com",
+    planId: "3m",
+    amountIdr: 49_000,
+    status: "pending",
+    createdAt: "2026-12-30T03:00:00.000Z",
+    paidAt: null,
+    failReason: null,
+    refused: null,
+  };
+  const reason = "Mayar checkout failed (HTTP 401, 401: Unauthorized)";
+
+  it("a try that worked later says when and after how many; a failed one keeps its reason and count", async () => {
+    mock.isAdmin = true;
+    mock.payments = [
+      { ...row, refused: { count: 2, okAfterSec: 4, reason } },
+      { ...row, id: "pay_2", status: "failed", failReason: reason, refused: { count: 4, okAfterSec: null, reason } },
+      { ...row, id: "pay_3" },
+    ];
+    show();
+    const worked = await screen.findAllByTestId("admin-payment-refused");
+    expect(worked).toHaveLength(1);
+    const said = t("admin.refused").replace("{n}", "2").replace("{s}", "4");
+    expect(worked[0]?.textContent).toBe(`${said} ${reason}`);
+    expect(screen.getByTestId("admin-payment-fail-reason").textContent).toBe(`${t("admin.failReason")} ${reason} (4×)`);
+    mock.payments = [];
   });
 });

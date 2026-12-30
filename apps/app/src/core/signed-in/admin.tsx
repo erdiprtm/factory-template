@@ -95,6 +95,14 @@ export function Admin() {
               {p.failReason ? (
                 <Text variant="muted" className="text-right text-xs" testID="admin-payment-fail-reason">
                   {t("admin.failReason")} {p.failReason}
+                  {p.refused ? ` (${p.refused.count}×)` : ""}
+                </Text>
+              ) : p.refused ? (
+                <Text variant="muted" className="text-right text-xs" testID="admin-payment-refused">
+                  {t("admin.refused")
+                    .replace("{n}", String(p.refused.count))
+                    .replace("{s}", String(p.refused.okAfterSec ?? "?"))}{" "}
+                  {p.refused.reason}
                 </Text>
               ) : null}
               {p.status === "paid" ? (

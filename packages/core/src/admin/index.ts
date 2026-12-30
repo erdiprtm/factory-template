@@ -1,5 +1,6 @@
 import { entitlements, payments, user, webhookEvents } from "@factory/db";
 import { and, count, desc, eq, gt } from "drizzle-orm";
+import { checkoutTries } from "../billing/service";
 import type { Db } from "../entitlements";
 
 /** Admins = product.config.ts admin.emails ∪ the ADMIN_EMAILS var (comma-separated). Case-insensitive. */
@@ -65,6 +66,17 @@ export function checkoutFailureReason(raw: string | null): string | null {
   }
 }
 
+/** D-180: how often the provider refused this checkout, and when it worked after all (seconds after the tap). */
+function refusals(raw: string | null) {
+  const tries = checkoutTries(raw);
+  if (!tries) return null;
+  return {
+    count: tries.refused.length,
+    okAfterSec: tries.okAtMs === undefined ? null : Math.round(tries.okAtMs / 1000),
+    reason: tries.refused.at(-1)?.error ?? "",
+  };
+}
+
 export async function recentPayments(db: Db, limit = 20) {
   const rows = await db
     .select({
@@ -87,6 +99,7 @@ export async function recentPayments(db: Db, limit = 20) {
     ...r,
     // D-178: why a checkout failed before the buyer reached the provider's page.
     failReason: r.status === "failed" ? checkoutFailureReason(rawPayload) : null,
+    refused: refusals(rawPayload),
     // D-130: a purchase without an account shows its buyer's email.
     email: r.email ?? r.buyerEmail ?? "(akun dihapus)",
     createdAt: r.createdAt.toISOString(),

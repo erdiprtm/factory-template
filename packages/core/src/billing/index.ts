@@ -31,6 +31,8 @@ export { FakeProvider } from "./fake";
 export { claimGuestPlans, userIdForEmail } from "./guest-plan";
 export {
   MAYAR_API,
+  MAYAR_CREATE_TIMEOUT_MS,
+  MAYAR_FIND_TIMEOUT_MS,
   MAYAR_METHOD_CODES,
   MAYAR_MIN_TOKEN_LENGTH,
   MAYAR_STATUS_FALLBACK_MS,
@@ -60,11 +62,13 @@ export {
 } from "./piti";
 export { FakePitiApi } from "./piti-fake";
 export type { Charge, CheckoutInput, PaymentProvider, PaymentRef, ProviderStatus, WebhookResult } from "./provider";
-export { ProviderBusyError } from "./provider";
+export { CHECKOUT_MAX_MS, CHECKOUT_RETRY_AT_MS, ProviderBusyError, ProviderTemporaryError } from "./provider";
 export { type DueReminder, dueReminders, markReminderSent, type ReminderKind } from "./reminders";
 export {
   type CancelOutcome,
+  type CheckoutTries,
   cancelPayment,
+  checkoutTries,
   confirmPayment,
   currentPrice,
   expirePendingPayments,

@@ -3,7 +3,13 @@ import { and, countDistinct, desc, eq, gt, isNotNull, isNull, lt, lte, ne, or } 
 import { type Db, type Entitlement, grantFromPayment } from "../entitlements";
 import { type Download, grantDownload, isGuestId } from "./digital";
 import { userIdForEmail } from "./guest-plan";
-import type { PaymentProvider, ProviderStatus } from "./provider";
+import {
+  CHECKOUT_MAX_MS,
+  type CheckoutInput,
+  type PaymentProvider,
+  type ProviderStatus,
+  ProviderTemporaryError,
+} from "./provider";
 
 export type Plan = {
   id: string;
@@ -133,16 +139,87 @@ async function openCheckout(
   return row?.checkoutUrl ? { id: row.id, checkoutUrl: row.checkoutUrl } : null;
 }
 
+const reasonOf = (err: unknown) => (err instanceof Error ? err.message : String(err)).slice(0, 500);
+
+/** One refused try (D-180): the provider's reason, and how long after the tap it came. */
+export type CheckoutRefusal = { atMs: number; error: string };
+/** Kept in raw_payload as `checkout`: every refused try, and when a page was made after all. */
+export type CheckoutTries = { refused: CheckoutRefusal[]; okAtMs?: number };
+
 /** D-178: why a checkout failed, kept on the payment for /admin. Short, and never the request. */
-export function checkoutFailure(err: unknown): string {
-  const message = err instanceof Error ? err.message : String(err);
-  return JSON.stringify({ error: message.slice(0, 500) });
+export function checkoutFailure(err: unknown, refused: CheckoutRefusal[] = []): string {
+  return JSON.stringify({ error: reasonOf(err), ...(refused.length > 1 ? { checkout: { refused } } : {}) });
+}
+
+/** The tries kept on a payment (D-180), or null when the first one worked. */
+export function checkoutTries(raw: string | null): CheckoutTries | null {
+  if (!raw?.includes('"checkout"')) return null;
+  try {
+    const tries = (JSON.parse(raw) as { checkout?: CheckoutTries } | null)?.checkout;
+    return Array.isArray(tries?.refused) && tries.refused.length > 0 ? tries : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The provider's later answer replaces raw_payload; the refused tries stay with it (D-180). */
+function keepTries(before: string | null, raw: string): string {
+  const checkout = checkoutTries(before);
+  if (!checkout) return raw;
+  try {
+    return JSON.stringify({ ...(JSON.parse(raw) as object | null), checkout });
+  } catch {
+    return raw;
+  }
+}
+
+/** Time for the retries; tests bring their own. */
+export type RetryClock = { now: () => number; sleep: (ms: number) => Promise<unknown> };
+
+/**
+ * D-180: asks the provider for one checkout, trying again on a passing fault at the provider's own
+ * times. Always the same payment, one try at a time. After a try that may have worked with only the
+ * answer lost, it first looks for that checkout and uses it, so there are never two. Anything else
+ * (a refused request, "busy") ends it at once. A provider that hangs is cut off so that the last
+ * try and its look-up end within CHECKOUT_MAX_MS. `onRefused` hears of each refused try as it happens.
+ */
+async function createCheckout(
+  provider: PaymentProvider,
+  input: CheckoutInput,
+  onRefused: (err: unknown, refused: CheckoutRefusal[]) => Promise<unknown>,
+  clock: RetryClock,
+) {
+  const start = clock.now();
+  const elapsed = () => clock.now() - start;
+  const refused: CheckoutRefusal[] = [];
+  let maybeMade = false;
+  for (;;) {
+    try {
+      const timeoutMs = Math.max(1_000, CHECKOUT_MAX_MS - elapsed() - (provider.findCheckoutMs ?? 0));
+      return { ...(await provider.createCheckout({ ...input, timeoutMs })), refused, atMs: elapsed() };
+    } catch (err) {
+      const atMs = elapsed();
+      refused.push({ atMs, error: reasonOf(err) });
+      await onRefused(err, refused);
+      const passing = err instanceof ProviderTemporaryError;
+      if (passing && err.maybeMade) maybeMade = true;
+      const next = passing ? provider.checkoutRetryAtMs?.find((at) => at > atMs) : undefined;
+      if (next !== undefined) await clock.sleep(Math.max(0, next - elapsed()));
+      if (maybeMade) {
+        const made = await provider.findCheckout?.(input).catch(() => null);
+        if (made) return { ...made, charge: undefined, refused, atMs: elapsed() };
+      }
+      if (next === undefined) throw err;
+    }
+  }
 }
 
 /**
  * Step 1 of the flow: create a pending payment row, then ask the provider for a hosted checkout.
  * The row exists before the provider call, so every attempt is recorded even if the call fails
  * (with the reason, D-178). The same buyer's open checkout for this plan is reopened instead (D-178).
+ * A passing fault at the provider is tried again for up to about 11 s (D-180), on the same row: it
+ * reads "failed" with the reason until a try works, so a buyer who leaves meanwhile counts as failed.
  */
 export async function startCheckout(
   db: Db,
@@ -166,6 +243,7 @@ export async function startCheckout(
      */
     digital?: { returnPath: (paymentId: string) => Promise<string> };
     now?: Date;
+    clock?: RetryClock;
   },
 ): Promise<{ paymentId: string; redirectUrl: string; amountIdr: number; reused: boolean }> {
   const now = input.now ?? new Date();
@@ -210,20 +288,38 @@ export async function startCheckout(
     ...input.attribution,
   });
   const back = `${input.origin}${input.digital ? await input.digital.returnPath(paymentId) : `/billing/return?paymentId=${paymentId}`}`;
+  const fail = (err: unknown, refused?: CheckoutRefusal[]) =>
+    db
+      .update(payments)
+      .set({ status: "failed", rawPayload: checkoutFailure(err, refused) })
+      .where(eq(payments.id, paymentId));
+  let failed = false;
   try {
-    const { redirectUrl, providerRef, charge } = await provider.createCheckout({
-      paymentId,
-      amountIdr,
-      planId: input.plan.id,
-      itemName: input.digital ? input.plan.label : undefined,
-      customer: { name: input.user.name || input.user.email, email: input.user.email },
-      methods: input.methods,
-      successUrl: back,
-      failureUrl: back,
-      callbackUrl: `${input.origin}/api/webhooks/${provider.name}`,
-      expiresInMinutes: PENDING_MINUTES,
-      method: input.method,
-    });
+    const { redirectUrl, providerRef, charge, refused, atMs } = await createCheckout(
+      provider,
+      {
+        paymentId,
+        amountIdr,
+        planId: input.plan.id,
+        itemName: input.digital ? input.plan.label : undefined,
+        customer: { name: input.user.name || input.user.email, email: input.user.email },
+        methods: input.methods,
+        successUrl: back,
+        failureUrl: back,
+        callbackUrl: `${input.origin}/api/webhooks/${provider.name}`,
+        expiresInMinutes: PENDING_MINUTES,
+        method: input.method,
+      },
+      async (err, tries) => {
+        await fail(err, tries);
+        failed = true;
+      },
+      input.clock ?? { now: Date.now, sleep },
+    );
+    // A later try worked: open again, with the refused ones kept for /admin.
+    const open = failed
+      ? { status: "pending" as const, rawPayload: JSON.stringify({ checkout: { refused, okAtMs: atMs } }) }
+      : {};
     if (charge) {
       // Our own checkout screen (D-092). Never later than the provider's own expiry: past it the
       // QR or VA can't be paid. Our earlier expiry is enforced by cancelling at the provider.
@@ -241,16 +337,19 @@ export async function startCheckout(
         statusCheckedAt: null,
         createdAt: now,
       });
-      await db.update(payments).set({ providerRef, expiresAt }).where(eq(payments.id, paymentId));
+      await db
+        .update(payments)
+        .set({ ...open, providerRef, expiresAt })
+        .where(eq(payments.id, paymentId));
     } else {
-      await db.update(payments).set({ providerRef, checkoutUrl: redirectUrl }).where(eq(payments.id, paymentId));
+      await db
+        .update(payments)
+        .set({ ...open, providerRef, checkoutUrl: redirectUrl })
+        .where(eq(payments.id, paymentId));
     }
     return { paymentId, redirectUrl, amountIdr, reused: false };
   } catch (err) {
-    await db
-      .update(payments)
-      .set({ status: "failed", rawPayload: checkoutFailure(err) })
-      .where(eq(payments.id, paymentId));
+    if (!failed) await fail(err);
     throw err;
   }
 }
@@ -373,14 +472,15 @@ export async function settlePayment(
   },
 ): Promise<SettleOutcome> {
   const now = opts.now ?? new Date();
+  const rawPayload = keepTries(payment.rawPayload, opts.raw);
   if (confirmed !== "paid") {
     const rows = await db
       .update(payments)
-      .set({ status: confirmed, rawPayload: opts.raw })
+      .set({ status: confirmed, rawPayload })
       .where(and(eq(payments.id, payment.id), ne(payments.status, "paid")))
       .returning({ id: payments.id });
     if (rows.length === 0) return { kind: "ignored", reason: "already_paid" };
-    return { kind: "processed", payment: { ...payment, status: confirmed, rawPayload: opts.raw }, entitlement: null };
+    return { kind: "processed", payment: { ...payment, status: confirmed, rawPayload }, entitlement: null };
   }
   const plan = opts.plans.find((p) => p.id === payment.planId);
   if (!plan && payment.buyerEmail) {
@@ -389,13 +489,13 @@ export async function settlePayment(
     const providerRef = opts.providerRef ?? payment.providerRef;
     const won = await db
       .update(payments)
-      .set({ status: "paid", paidAt: now, providerRef, rawPayload: opts.raw })
+      .set({ status: "paid", paidAt: now, providerRef, rawPayload })
       .where(and(eq(payments.id, payment.id), ne(payments.status, "paid")))
       .returning({ id: payments.id });
     if (won.length === 0) return { kind: "ignored", reason: "already_paid" };
     return {
       kind: "processed",
-      payment: { ...payment, status: "paid", paidAt: now, providerRef, rawPayload: opts.raw },
+      payment: { ...payment, status: "paid", paidAt: now, providerRef, rawPayload },
       entitlement: null,
       download,
     };
@@ -424,13 +524,13 @@ export async function settlePayment(
   const providerRef = opts.providerRef ?? payment.providerRef;
   const won = await db
     .update(payments)
-    .set({ status: "paid", paidAt: now, providerRef, rawPayload: opts.raw })
+    .set({ status: "paid", paidAt: now, providerRef, rawPayload })
     .where(and(eq(payments.id, payment.id), ne(payments.status, "paid")))
     .returning({ id: payments.id });
   if (won.length === 0) return { kind: "ignored", reason: "already_paid" };
   return {
     kind: "processed",
-    payment: { ...settled, status: "paid", paidAt: now, providerRef, rawPayload: opts.raw },
+    payment: { ...settled, status: "paid", paidAt: now, providerRef, rawPayload },
     entitlement,
     ...(owner !== payment.userId ? { fromGuest: payment.userId } : {}),
   };

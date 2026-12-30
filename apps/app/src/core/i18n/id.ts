@@ -201,6 +201,7 @@ export const id = {
   "admin.revenue": "Pendapatan per bulan",
   "admin.noRevenue": "Belum ada pendapatan.",
   "admin.failReason": "Alasan gagal:",
+  "admin.refused": "Berhasil setelah {s} detik, sempat ditolak {n}×:",
   "admin.payments": "Pembayaran terbaru",
   "admin.webhooks": "Log webhook",
   "admin.grant": "Beri akses manual",
